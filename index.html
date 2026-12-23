@@ -112,7 +112,7 @@ button.alt{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px #f3ece166
 </style>
 <section class="scr" id="menu"><figure id="mbg" aria-hidden="true"><video src="img/fracture_menu.mp4" muted loop autoplay playsinline preload="auto"></video><img src="img/fracture_soldat.webp" alt=""></figure><div>
   <h1>FRACTURE</h1><h2>Dead Air</h2>
-  <p>Décembre. La Colonne Grise, une milice menée par l’ancien colonel Anton Varga, a fait taire la Franche-Comté : brouilleurs, relais piratés, plus une radio ne passe. C’est le « Dead Air ». Vous êtes Beacon. Avec Rook, Nix et Vega, rallumez les villes une à une, d’Adria à Belfort puis jusqu’à Mouthier et Vauréal, libérez les civils et arrêtez Varga avant qu’il ne prenne tout le réseau. Neuf villes, de la Franche-Comté au Val-d’Oise, vingt missions, dix-huit armes, des véhicules armés et des barques. Bâtiments à étages praticables. Clavier, écran tactile ou manette.</p>
+  <p>Décembre. La Colonne Grise, une milice menée par l’ancien colonel Anton Varga, a fait taire la Franche-Comté : brouilleurs, relais piratés, plus une radio ne passe. C’est le « Dead Air ». Vous êtes Beacon. Avec Rook, Nix et Vega, rallumez les villes une à une, d’Adria à Belfort puis jusqu’à Mouthier et Vauréal, libérez les civils et arrêtez Varga avant qu’il ne prenne tout le réseau. Neuf villes, de la Franche-Comté au Val-d’Oise, vingt missions, des opérations à médailles, dix-huit armes, des véhicules armés et des barques. Bâtiments à étages praticables. Clavier, écran tactile ou manette.</p>
   <div class="atn">Choisir son personnage</div><div id="pick" class="pks"></div>
   <div id="ld"><p id="lt" style="margin-bottom:8px">Chargement du port d'Adria…</p><div id="bar"><i></i></div></div>
   <div class="row" id="go" hidden><button id="play">Entrer dans Adria</button><button id="cont" class="alt" hidden>Reprendre au checkpoint</button><button class="alt vx" aria-pressed="true"></button></div>
@@ -146,8 +146,9 @@ button.alt{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px #f3ece166
 }
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module" src="js/mobile.js"></script>
+<script>if (!window.claude) window.LINKROOM = (g) => import('./js/linkroom.js').then(m => m.linkRoom(g));</script>
 <script type="module">
-if (!window.claude) window.LINKROOM = (g) => import('./js/linkroom.js').then(m => m.linkRoom(g));
 import('./js/main.js').catch(e=>{document.getElementById('lt').textContent="Le jeu n'a pas pu démarrer : "+e.message});
 </script>
 </body></html>

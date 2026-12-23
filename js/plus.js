@@ -1,5 +1,6 @@
 // Ressources de la banque d'images : effets animés, classes de miliciens et cinématiques.
 import * as THREE from 'three';
+import { teinte } from './troupes.js';
 let low = false; try { low = localStorage.getItem('fracture-q') === '0'; } catch (e) { }
 const TL = new THREE.TextureLoader(), cache = {};
 export function tex(n, color = true) { const k = n + color; if (cache[k]) return cache[k]; const t = cache[k] = TL.load(`img/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
@@ -38,7 +39,7 @@ export function setKind(s, i, stats = true) {
   const K = KINDS[i]; if (!K || s.ki === i) return s; s.ki = i; s.K = K; s.sc = K.sc; s.o.scale.setScalar(K.sc); s.name = K.n;
   if (!mats[i]) { const t = TL.load(`img/khar_${K.id}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; mats[i] = new THREE.MeshStandardMaterial({ map: t, roughness: .8, metalness: .05, envMapIntensity: .65 }); }
   if (K.shield) { shG ||= [new THREE.BoxGeometry(.62, 1.12, .03), new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: .45, metalness: .5 }), new THREE.BoxGeometry(.44, .2, .035), new THREE.MeshStandardMaterial({ color: 0x9fb4c0, roughness: .1, metalness: .4 })]; const g = new THREE.Group(), a = new THREE.Mesh(shG[0], shG[1]), b = new THREE.Mesh(shG[2], shG[3]); b.position.set(0, .3, .002); a.castShadow = true; g.add(a, b); g.position.set(.12, .98, .62); s.o.add(g); }
-  s.r.traverse(n => { if (n.isMesh && n.name === 'body_foe') n.material = mats[i]; }); if (stats) s.hp = s.max = K.hp; return s;
+  if (s.troupe) teinte(s, K.id, { ecl: 0xd8c4a0, brute: 0xb88a80, snip: 0x9ab088, boucl: 0x9ab0d8, pretre: 0xf0f0e8 }[K.id]); else s.r.traverse(n => { if (n.isMesh && n.name === 'body_foe') n.material = mats[i]; }); if (stats) s.hp = s.max = K.hp; return s;
 }
 // tirage : les classes arrivent peu à peu, avec un plafond de chacune en même temps
 export function pickKind(level, foes) {
