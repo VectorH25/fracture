@@ -89,7 +89,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
   // nord : place Saint-Pierre, faubourg, rue du Vieux-Château
   house(-30, -10, -60, -36, ['e', 's'], 3, T[2]); house(-50, -30.2, -44, -29, ['s'], 2, T[4]); house(12, 32, -60, -36, ['w', 's'], 3, T[7]); house(32.2, 52, -42, -24, ['s'], 2, T[0]); house(36, 52, -4, 12, ['n', 'w'], 2, T[8]); house(23.2, 36, 4, 14, ['n'], 2, T[5]);
   // est : place d'Arçon
-  house(50, 64, 108, 130, ['w'], 3, T[1]); house(50, 64, 130.2, 172, ['w'], 3, T[7]); house(-26, 0, 172, 186, ['n'], 3, T[9]); house(.2, 50, 172, 186, ['n'], 3, T[3]); house(46.2, 60, 84, 97.4, ['s'], 2, T[4]);
+  house(50, 64, 108, 130, ['w'], 3, T[1]); house(50, 64, 130.2, 172, ['w'], 3, T[7]); house(-26, -9, 172, 186, ['n', 'e'], 3, T[9]); house(8.2, 50, 172, 186, ['n', 'w'], 3, T[3]); // la rue de la République continue au-delà de la place d'Arçon house(46.2, 60, 84, 97.4, ['s'], 2, T[4]);
 
   porte(); mairie();
 
@@ -152,6 +152,13 @@ export function buildTown(scene, K, city = 'pontarlier') {
   // cœurs d'îlots, autrefois murés : de vrais bâtiments
   lite(-54, -27.5, 79, 97, ['w', 'n'], 2, T[2], 0); lite(-54, -27.5, 99, 130, ['w'], 3, T[6], 0); lite(24.5, 51, 15, 48, ['e', 'n'], 2, T[3], 0); lite(24.5, 51, 49, 84, ['e'], 3, T[9], 0);
   osmFill(OSM.pont, T, { cx: 0, cz: 90, r1: 220 }); // le reste de Pontarlier, jusqu'au Doubs
+  // le Larmont : la montagne qui ferme l'horizon dans le dos de qui fait face à la Porte Saint-Pierre, et son fort au sommet
+  { const P = [], I = [], Co = [], N = 70, M = 18, x0 = -520, x1 = 620, z0 = 430, z1 = 660, fog = FOG.clone(), wood = new THREE.Color(0x2f4a2c), meadow = new THREE.Color(0x6f8a4a), rock = new THREE.Color(0x9a958a);
+    const hgt = (x, z) => { const u = (z - z0) / (z1 - z0), ridge = Math.sin(Math.min(1, u * 1.35) * Math.PI / 2) ** 1.4, along = Math.exp(-(((x - 60) / 560) ** 2)) * .7 + .3; return (ridge * 175 * along + Math.sin(x * .021) * 9 + Math.sin(x * .053 + z * .03) * 5) * (u < .02 ? 0 : 1); };
+    for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const x = x0 + i / N * (x1 - x0), z = z0 + j / M * (z1 - z0), h = hgt(x, z); P.push(x, h - 1, z); const k = h / 175, c = (k > .72 ? meadow.clone().lerp(rock, (k - .72) * 2) : wood.clone().lerp(meadow, Math.max(0, Math.sin(i * 1.7 + j * 2.3)) * .35)).lerp(fog, .5 + j / M * .2); Co.push(c.r, c.g, c.b); if (i < N && j < M) { const q = j * (N + 1) + i; I.push(q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2); } }
+    const G2 = new THREE.BufferGeometry(); G2.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G2.setAttribute('color', new THREE.Float32BufferAttribute(Co, 3)); G2.setIndex(I); G2.computeVertexNormals(); const mt = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false }); const mm = new THREE.Mesh(G2, mt); mm.frustumCulled = false; g.add(mm);
+    const top = hgt(60, 600), fc = new THREE.Color(0x8e8a80).lerp(fog, .55), fm = new THREE.MeshLambertMaterial({ color: fc, fog: false });
+    for (const [w, h, d, x, z] of [[70, 9, 34, 60, 600], [12, 14, 12, 28, 584], [12, 14, 12, 92, 584], [12, 14, 12, 28, 616], [12, 14, 12, 92, 616], [26, 6, 16, 60, 600]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fm); b.position.set(x, top + h / 2 - 2 + (w === 26 ? 9 : 0), z); g.add(b); } }
 
   // --- horloge à l'heure réelle, sur les deux faces
   const clk = document.createElement('canvas'); clk.width = clk.height = 256; const ct = new THREE.CanvasTexture(clk); ct.colorSpace = THREE.SRGBColorSpace; for (const [z, ry] of [[2.37, 0], [-.37 + .1, Math.PI]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(1.05, 40), new THREE.MeshStandardMaterial({ map: ct, roughness: .4, emissive: 0xffffff, emissiveMap: ct, emissiveIntensity: .35 })); m.position.set(RX, 17.5, z); m.rotation.y = ry; g.add(m); }
