@@ -4,6 +4,17 @@
 import * as THREE from 'three';
 import { boxes, rbox, M4, rnd, canvasTex, FOG } from './world.js';
 import { OSM } from './osm.js';
+import { AB } from './abroad.js';
+const ABK = { alger: 'alg', tunis: 'tun', valparaiso: 'val', newyork: 'nyc', kyoto: 'kyo', cracovie: 'kra' };
+// style de chaque ville, d'après les photos : couleurs d'enduit, hauteurs, toits
+const ABST = {
+  alg: { pal: [0xf4f2ec, 0xeeebe3, 0xf6f5f1, 0xe8e3d8, 0xdfd9cc], fl: [3, 6], flat: 1, balc: 1, trim: 0xe0dbd0, shop: .35, corn: 1, tex: () => 'fen' },
+  tun: { pal: [0xf2eee6, 0xebe4d4, 0xf4f1ea, 0xe2d8c4, 0xd9ceb6, 0xe9dfc9], fl: [2, 5], flat: 1, balc: 1, trim: 0xe4dccb, shop: .4, corn: 1, tex: () => 'fen' },
+  val: { pal: [0xd9a441, 0xc8553d, 0x4f7cac, 0x7fa36a, 0xe6c86e, 0xb86b8f, 0xe8e2d4, 0x6aa6a8, 0xd98a5a], fl: [1, 3], roof: [0x8a8f94, 0x9a9ea2, 0x7a7e82, 0x8a4a3a], rise: 2.2, pitch: .18, shop: .25, tex: () => 'fen' },
+  nyc: { pal: [0xb7a48c, 0x9c6b50, 0xc9c2b6, 0x8e8a84, 0xa8794f, 0xd8d2c6, 0x7a6a5e, 0xbcae98], fl: [5, 14], flat: 1, tall: 1, shop: .6, corn: 1, tex: () => 'tow' },
+  kyo: { pal: [0x5a4232, 0x4e3a2c, 0x6a4e3a, 0xd8d2c4, 0xcfc8ba, 0x5e4636], fl: [1, 2], roof: [0x3a3c40, 0x44464a, 0x34363a], rise: 2.4, pitch: .22, wood: 1, shop: .3, tex: fl => fl > 2 ? 'tow' : 'kos' },
+  kra: { pal: [0xe8d6b0, 0xdcc49a, 0xefe3c8, 0xd9b98c, 0xe6cfa8, 0xc9a77e, 0xf0e6d0, 0xd8c8b0], fl: [2, 4], roof: [0x9a4a32, 0x8a3e2a, 0x7a4a3a, 0xa0583a], rise: 6, pitch: .45, shop: .4, corn: 1, tex: () => 'fen' }
+};
 const H = Math.PI / 2, V = (x, y, z) => new THREE.Vector3(x, y, z), C = (c, k) => new THREE.Color(c).multiplyScalar(k);
 const RX = -.9; // axe de la chaussée
 
@@ -57,7 +68,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
   function house(x0, x1, z0, z1, faces, fl, tint, o = {}) {
     const G = 3.9, F = 3.05, h = G + fl * F, main = faces[0], az = main === 'e' || main === 'w', stone = C(0xcdbb95, .95), ent = o.enter ?? (fl >= 1 && x1 - x0 >= 8 && z1 - z0 >= 8 && rnd() < .16);
     if (ent) shell(x0, x1, z0, z1, fl, G, F, h, main, tint, o); else B(o.ash ? 'ash' : 'plas', x1 - x0, h, z1 - z0, (x0 + x1) / 2, 0, (z0 + z1) / 2, { c: tint, hit: 1, s: 4 });
-    const rc = [0x7a3426, 0x6b3a2c, 0x5e4038, 0x84402c][rnd(4) | 0], rise = Math.min(5.2, (az ? x1 - x0 : z1 - z0) * .36); roof(x0, x1, z0, z1, h, rise, rc, az);
+    const rc = [0x7a3426, 0x6b3a2c, 0x5e4038, 0x84402c][rnd(4) | 0], rise = Math.min(5.2, (az ? x1 - x0 : z1 - z0) * .36); if (o.flat) B('slab', x1 - x0 + .3, .55, z1 - z0 + .3, (x0 + x1) / 2, h, (z0 + z1) / 2, { c: C(tint, .82) }); else roof(x0, x1, z0, z1, h, rise, rc, az);
     for (const f of faces) {
       const q = face(x0, x1, z0, z1, f), L = q.L, n = Math.max(1, Math.round(L / 2.7)), w = L / n, sc = SHUT[rnd(5) | 0], hasS = rnd() < .6;
       for (let k = 0; k < fl; k++) for (let i = 0; i < n; i++) { const u = -L / 2 + w * (i + .5), y = G + k * F + .75, li = rnd() < .13; if (k < 2 && rnd() < .22) { q.b('ash', 1.7, .12, .62, u, y - .26, .31, stone); q.b('metal', 1.7, .04, .04, u, y + .72, .6, 0x1a1a1a); for (let j = 0; j < 8; j++) q.b('metal', .025, .95, .025, u - .8 + j * .228, y - .14, .6, 0x1a1a1a); if (rnd() < .5) q.b('plain', 1.2, .22, .2, u, y - .14, .45, 0x6a3b22); } else if (rnd() < .07) q.b('metal', .8, .55, .36, u + .9, y - .75, .2, 0xd6d4cc); q.b('ash', 1.32, 1.98, .1, u, y - .12, .03, stone); if (!ent) q.q(li ? 'lit' : 'win', 1.02, 1.7, u, y, .09, 0xffffff); q.b('ash', 1.46, .1, .26, u, y - .13, .11, stone); q.b('ash', 1.4, .12, .16, u, y + 1.74, .07, stone); if (hasS) for (const s of [-1, 1]) { q.b('plain', .52, 1.72, .05, u + s * .84, y, .06, sc); for (let j = 0; j < 5; j++) q.b('plain', .44, .03, .02, u + s * .84, y + .2 + j * .32, .09, C(sc, .6)); } }
@@ -66,9 +77,9 @@ export function buildTown(scene, K, city = 'pontarlier') {
       if (f === main && o.arc) { const m = Math.max(1, Math.round(L / 3.8)), mw = L / m, r = (mw - .9) / 2; for (let i = 0; i < m; i++) { const u = -L / 2 + mw * (i + .5); q.b('plain', mw - .9, 2.2 + r, .05, u, 0, .02, 0x14120f); if (rnd() < .4) q.q('lit', mw - 1.4, 1.2, u, .8, .06, 0xc9a77a); q.b('ash', .9, 2.2, .5, u - mw / 2 + .45, 0, .22, stone); const sh = new THREE.Shape([[-mw / 2, 0], [mw / 2, 0], [mw / 2, r + .5], [-mw / 2, r + .5]].map(p => new THREE.Vector2(...p))), hp = new THREE.Path(); hp.moveTo(r, 0); hp.absarc(0, 0, r, 0, Math.PI, false); hp.lineTo(r, 0); sh.holes.push(hp); put('ash', new THREE.ExtrudeGeometry(sh, { depth: .5, bevelEnabled: false, curveSegments: 12 }), q.at(u, 2.2, -.03), stone); } q.b('ash', .9, 2.2, .5, L / 2 - .45, 0, .22, stone); q.b('ash', L, .3, .6, 0, G - .1, .25, stone); }
       else if (f === main && !o.blind) { const m = Math.max(1, Math.round(L / 6.5)), mw = L / m; for (let i = 0; i < m; i++) { const u = -L / 2 + mw * (i + .5), id = shop++ % NAMES.length, tc = NAMES[id][1]; q.b('plain', mw - .5, 3.1, .06, u, 0, .02, 0x0d0c0b); q.b('glass', mw * .36, 2.15, .05, u - mw * .22, .55, .07, 0x39434a); q.b('glass', mw * .36, 2.15, .05, u + mw * .22, .55, .07, 0x39434a); if (rnd() < .55) q.q('lit', mw * .33, .9, u - mw * .22, .7, .1, 0xc9a77a); q.b('plain', mw - .5, .5, .14, u, 0, .05, C(tc, .7)); q.b('glass', .95, 2.5, .05, u, .05, .08, 0x23282b); for (const s of [-1, 1]) q.b('plain', .14, 3, .16, u + s * (mw / 2 - .3), 0, .07, tc); q.b('plain', mw - .45, .66, .2, u, 2.95, .08, tc); q.q('sign', Math.min(mw - .7, 5.2), .56, u, 3, .19, 0xffffff, a => { for (let e = 0; e < 4; e++) a.setY(e, 1 - (id + 1 - a.getY(e)) / 10); }); if (rnd() < .45) { const aw = new THREE.BoxGeometry(mw - .6, .05, 1.5); put('plain', aw, q.at(u, 2.72, .85).multiply(M4(0, 0, 0, .28)), C(tc, 1.15)); q.b('plain', mw - .6, .22, .03, u, 2.32, 1.55, tc); } } }
       else for (let i = 0; i < n; i++) { const u = -L / 2 + w * (i + .5); q.b('ash', 1.3, 2, .1, u, .9, .03, stone); q.q('win', 1, 1.75, u, 1, .09, 0xffffff); }
-      const dn = Math.max(1, Math.round(L / 5)); for (let i = 0; i < dn; i++) { const u = -L / 2 + L * (i + .5) / dn, ob = -1.35, y = h + .25; q.b('plas', 1.15, 1.35, 1.7, u, y, ob, tint); q.q('win', .8, 1, u, y + .18, ob + .87, 0xffffff); const r = uvBox(1, .07, 2, 2); for (const s of [-1, 1]) put('tile', uvBox(.86, .07, 2, 2), q.at(u + s * .34, y + 1.55, ob + .05).multiply(M4(0, 0, 0, 0, 0, -s * .62)), rc); }
+      const dn = o.flat ? 0 : Math.max(1, Math.round(L / 5)); for (let i = 0; i < dn; i++) { const u = -L / 2 + L * (i + .5) / dn, ob = -1.35, y = h + .25; q.b('plas', 1.15, 1.35, 1.7, u, y, ob, tint); q.q('win', .8, 1, u, y + .18, ob + .87, 0xffffff); const r = uvBox(1, .07, 2, 2); for (const s of [-1, 1]) put('tile', uvBox(.86, .07, 2, 2), q.at(u + s * .34, y + 1.55, ob + .05).multiply(M4(0, 0, 0, 0, 0, -s * .62)), rc); }
     }
-    for (let i = 0; i < 2; i++) { const x = (x0 + x1) / 2 + (az ? rnd(-1, 1) : (i - .5) * (x1 - x0) * .7), z = (z0 + z1) / 2 + (az ? (i - .5) * (z1 - z0) * .7 : rnd(-1, 1)); B('brick', .7, 2, .9, x, h + rise - .9, z, { c: 0xa88f80 }); for (const s of [-.2, .2]) cyl('plain', .1, .12, .4, x, h + rise + 1.1, z + s, 0x7d4633, 8); }
+    for (let i = 0; i < (o.flat ? 0 : 2); i++) { const x = (x0 + x1) / 2 + (az ? rnd(-1, 1) : (i - .5) * (x1 - x0) * .7), z = (z0 + z1) / 2 + (az ? (i - .5) * (z1 - z0) * .7 : rnd(-1, 1)); B('brick', .7, 2, .9, x, h + rise - .9, z, { c: 0xa88f80 }); for (const s of [-.2, .2]) cyl('plain', .1, .12, .4, x, h + rise + 1.1, z + s, 0x7d4633, 8); }
   }
   // --- mobilier commun
   const lamp = (x, z) => { const c = 0x46161a; cyl('metal', .06, .1, 3.7, x, 0, z, c, 10); cyl('metal', .14, .2, .8, x, 0, z, c, 10); for (const [a, b, h] of [[0, 0, 4.1], [-.5, 0, 3.7], [.5, 0, 3.7]]) { if (a) beam('metal', V(x, 3.35, z), V(x + a, 3.65, z), .05, c); cyl('metal', .17, .1, .42, x + a, h - .1, z, c, 6); put('lit', new THREE.BoxGeometry(.2, .3, .2), M4(x + a, h + .13, z), 0xffe0ae); put('metal', new THREE.ConeGeometry(.24, .24, 6), M4(x + a, h + .44, z), c); } col(x, 2, z, .3, 4, .3); };
@@ -166,10 +177,10 @@ export function buildTown(scene, K, city = 'pontarlier') {
   // --- horloge à l'heure réelle, sur les deux faces
   const clk = document.createElement('canvas'); clk.width = clk.height = 256; const ct = new THREE.CanvasTexture(clk); ct.colorSpace = THREE.SRGBColorSpace; for (const [z, ry] of [[2.37, 0], [-.37 + .1, Math.PI]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(1.05, 40), new THREE.MeshStandardMaterial({ map: ct, roughness: .4, emissive: 0xffffff, emissiveMap: ct, emissiveIntensity: .35 })); m.position.set(RX, 17.5, z); m.rotation.y = ry; g.add(m); }
   clock = () => { const c = clk.getContext('2d'), d = new Date(); c.fillStyle = '#e9eef2'; c.fillRect(0, 0, 256, 256); c.save(); c.translate(128, 128); c.fillStyle = '#1b2430'; c.font = '700 26px Georgia,serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].forEach((t, i) => { c.save(); c.rotate(i * Math.PI / 6); c.fillText(t, 0, -98); c.restore(); }); const hd = (a, l, w) => { c.save(); c.rotate(a); c.fillRect(-w / 2, -l, w, l + 14); c.restore(); }; hd((d.getHours() % 12 + d.getMinutes() / 60) * Math.PI / 6, 58, 11); hd(d.getMinutes() * Math.PI / 30, 86, 7); c.restore(); ct.needsUpdate = true; }; clock();
-  } else if (city === 'besancon') besancon(); else if (city === 'ornans') ornans(); else if (city === 'belfort') belfort(); else if (city === 'mouthier') mouthier(); else if (city === 'vaureal') vaureal(); else if (city === 'morteau') morteau(); else montbeliard();
+  } else if (city === 'besancon') besancon(); else if (city === 'ornans') ornans(); else if (city === 'belfort') belfort(); else if (city === 'mouthier') mouthier(); else if (city === 'vaureal') vaureal(); else if (city === 'morteau') morteau(); else if (ABK[city]) abroad(ABK[city]); else montbeliard();
   K.flush(g);
   // --- le Larmont et les crêtes du Jura, déjà voilés par la brume
-  { const N = 120, M = 7, P = [], Co = [], I = [], a0 = new THREE.Color(0x35402c), f = FOG.clone().multiplyScalar(1.15), h = (t, k) => (Math.sin(t * 3 + 1) * .5 + Math.sin(t * 7 + 2) * .28 + Math.sin(t * 17) * .1 + 1.2) * k; for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const t = i / N * 6.2832, k = j / M, r = 150 + k * 190, y = k * k * 38 * h(t, 1) + k * 8 + (j ? Math.sin(i * 12.99 + j * 7.1) * 1.8 * k : -3); P.push(Math.cos(t) * r, y, 60 + Math.sin(t) * r); const c = a0.clone().multiplyScalar(.75 + .5 * Math.abs(Math.sin(i * 5.3 + j * 2.1))).lerp(new THREE.Color(0xd9dde0), k > .75 ? (k - .75) * 1.6 : 0).lerp(f, .35 + k * .3); Co.push(c.r, c.g, c.b); if (i < N && j < M) { const q = i * (M + 1) + j; I.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1); } } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(Co, 3)); G.setIndex(I); const m = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; g.add(m); }
+  if (!ABK[city]) { const N = 120, M = 7, P = [], Co = [], I = [], a0 = new THREE.Color(0x35402c), f = FOG.clone().multiplyScalar(1.15), h = (t, k) => (Math.sin(t * 3 + 1) * .5 + Math.sin(t * 7 + 2) * .28 + Math.sin(t * 17) * .1 + 1.2) * k; for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const t = i / N * 6.2832, k = j / M, r = 150 + k * 190, y = k * k * 38 * h(t, 1) + k * 8 + (j ? Math.sin(i * 12.99 + j * 7.1) * 1.8 * k : -3); P.push(Math.cos(t) * r, y, 60 + Math.sin(t) * r); const c = a0.clone().multiplyScalar(.75 + .5 * Math.abs(Math.sin(i * 5.3 + j * 2.1))).lerp(new THREE.Color(0xd9dde0), k > .75 ? (k - .75) * 1.6 : 0).lerp(f, .35 + k * .3); Co.push(c.r, c.g, c.b); if (i < N && j < M) { const q = i * (M + 1) + j; I.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1); } } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(Co, 3)); G.setIndex(I); const m = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; g.add(m); }
   return { group: g, boxes: boxes.slice(), clock, pts };
   // ================= Besançon : le pont Battant, la Grande Rue et la Porte Noire =================
   // Plan inspiré du centre (Battant, quai Vauban, Grande Rue, palais Granvelle, square Castan, cathédrale Saint-Jean, citadelle) : non relevé au mètre.
@@ -446,6 +457,95 @@ export function buildTown(scene, K, city = 'pontarlier') {
   // ================= Morteau : le lycée Edgar Faure, la Grande Rue, l'église, le château Pertusier =================
   // Plan simplifié d'après OpenStreetMap (© contributeurs OpenStreetMap, ODbL) : le lycée entre la rue du Docteur Sauzé et
   // l'avenue Charles de Gaulle, le centre-ville rapproché au sud. L'externat du lycée est praticable au rez-de-chaussée.
+  // ================= Six villes du voyage : relevées sur OpenStreetMap, décor d'après photos =================
+  // Le sol reste plat (les collines de Valparaíso, d'Alger et de Kyoto sont en toile de fond).
+  function abroad(k) {
+    const D = AB[k], S = ABST[k], tint = c => C(c, 1);
+    // textures de façade : une travée par répétition (3 m × 3,2 m)
+    if (!K.MAT.fen) {
+      K.addMat('fen', std({ roughness: .8, map: canvasTex(96, 102, (c, w, h) => { c.fillStyle = '#f4f4f4'; c.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const v = Math.random() * 255 | 0; c.fillStyle = `rgba(${v},${v},${v},.05)`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } c.fillStyle = '#d8d8d8'; c.fillRect(30, 14, 36, 66); const q = c.createLinearGradient(0, 18, 0, 76); q.addColorStop(0, '#6d7c88'); q.addColorStop(1, '#1e252b'); c.fillStyle = q; c.fillRect(33, 18, 30, 58); c.fillStyle = '#cfcfcf'; c.fillRect(47, 18, 2, 58); c.fillRect(33, 40, 30, 2); c.fillStyle = '#9aa4aa'; c.fillRect(18, 16, 11, 62); c.fillRect(67, 16, 11, 62); c.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 18; y < 78; y += 4) { c.fillRect(18, y, 11, 1); c.fillRect(67, y, 11, 1); } }, true) }));
+      K.addMat('tow', std({ roughness: .7, map: canvasTex(96, 102, (c, w, h) => { c.fillStyle = '#efefef'; c.fillRect(0, 0, w, h); for (let i = 0; i < 700; i++) { const v = Math.random() * 255 | 0; c.fillStyle = `rgba(${v},${v},${v},.06)`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (const x of [10, 52]) { const q = c.createLinearGradient(0, 22, 0, 82); q.addColorStop(0, '#7f8f9a'); q.addColorStop(1, '#232a30'); c.fillStyle = q; c.fillRect(x, 22, 34, 60); c.fillStyle = '#bdbdbd'; c.fillRect(x + 16, 22, 2, 60); } c.fillStyle = '#d6d6d6'; c.fillRect(0, 90, w, 6); }, true) }));
+      K.addMat('kos', std({ roughness: .9, map: canvasTex(96, 102, (c, w, h) => { c.fillStyle = '#8a8a8a'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a2a2a'; c.fillRect(8, 10, 80, 70); c.fillStyle = '#b0b0b0'; for (let x = 10; x < 88; x += 5) c.fillRect(x, 10, 2.4, 70); c.fillStyle = '#6a6a6a'; c.fillRect(0, 84, w, 4); }, true) }));
+    }
+    const pv = i => S.pal[i % S.pal.length];
+    // un immeuble : rez-de-chaussée, étages texturés, toiture selon la ville
+    const bld = (x0, x1, z0, z1, faces, fl, c) => {
+      const G = 3.6, F = 3.2, h = G + fl * F, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, Dd = z1 - z0, az = faces[0] === 'e' || faces[0] === 'w';
+      B('plas', W, G, Dd, cx, 0, cz, { c: C(c, .9), hit: 1, s: 4 }); B(S.tex(fl), W, fl * F, Dd, cx, G, cz, { c, hit: 1, s: 3.2 });
+      if (S.flat) { B('slab', W + .3, .55, Dd + .3, cx, h, cz, { c: C(c, .82) }); if (fl > 6) B('slab', W * .4, 3, Dd * .4, cx + W * .1, h + .5, cz, { c: 0x6a6a6a }); }
+      else roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), S.roof[rnd(S.roof.length) | 0], az);
+      for (const f of faces) { const q = face(x0, x1, z0, z1, f), L = q.L, n = Math.max(1, Math.round(L / 5));
+        if (S.wood) { q.b('kos', L - .4, 2.6, .08, 0, .2, .04, C(c, 1.2)); q.b('slab', L, .18, .9, 0, G - .2, .45, 0x3a3c40); }
+        else for (let i = 0; i < n; i++) { const u = -L / 2 + L * (i + .5) / n; if (rnd() < S.shop) { q.b('plain', L / n - .5, 2.9, .06, u, 0, .02, 0x14110e); q.b('glass', L / n - 1.3, 2, .05, u, .5, .06, 0x3a464e); } else q.b('plain', 1.1, 2.4, .05, u, 0, .03, 0x2e2620); }
+        if (S.balc) for (let j = 0; j < Math.min(fl, 6); j++) if (j === 0 || rnd() < .55) { const y = G + j * F; q.b('slab', L - .4, .12, .7, 0, y, .35, S.trim); q.b('metal', L - .4, .9, .03, 0, y + .12, .68, 0x1c1c1c); }
+        if (S.corn) q.b('slab', L, .6, .5, 0, h - .6, .25, C(c, .8));
+      }
+    };
+    const P = S.pal; let n = 0;
+    for (const [x0, x1, z0, z1, fs] of D.houses) { if (boxes.some(b => b.y0 < 2 && x0 < b.x1 - .05 && x1 > b.x0 + .05 && z0 < b.z1 - .05 && z1 > b.z0 + .05)) continue;
+      const fl = S.fl[0] + (rnd() * (S.fl[1] - S.fl[0] + 1) | 0), big = (x1 - x0) * (z1 - z0); bld(x0, x1, z0, z1, (fs || 's').split(''), S.tall && big > 300 ? fl + (rnd() * 10 | 0) : fl, P[rnd(P.length) | 0]); n++; }
+    pts.nOsm = n; const [X0, X1, Z0, Z1] = D.lim;
+    col((X0 + X1) / 2, 5, Z0 - 1, X1 - X0 + 4, 10, 2); col((X0 + X1) / 2, 5, Z1 + 1, X1 - X0 + 4, 10, 2); col(X0 - 1, 5, (Z0 + Z1) / 2, 2, 10, Z1 - Z0 + 4); col(X1 + 1, 5, (Z0 + Z1) / 2, 2, 10, Z1 - Z0 + 4);
+    // l'eau
+    pts.water = (D.water || []).filter(w => (w[1] - w[0]) * (w[3] - w[2]) > 120).map(([a, b, c, d]) => [(a + b) / 2, (c + d) / 2, (b - a) / 2, (d - c) / 2]);
+    // toile de fond : collines bâties ou boisées
+    const ridge = (ax, az2, bx, bz, H0, base, dots) => { const N = 90, M = 6, Pp = [], Co = [], I = [], f = FOG.clone().multiplyScalar(1.1), nx = -(bz - az2), nz = bx - ax, nl = Math.hypot(nx, nz); for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const t = i / N, kk = j / M, x = ax + (bx - ax) * t + nx / nl * kk * 160, z = az2 + (bz - az2) * t + nz / nl * kk * 160, y = kk * H0 * (.75 + .25 * Math.sin(t * 9 + 1) + .12 * Math.sin(t * 23)); Pp.push(x, y - 1, z); let cc = new THREE.Color(base).multiplyScalar(.8 + .4 * Math.abs(Math.sin(i * 3.1 + j * 1.7))); if (dots && kk < .85 && Math.sin(i * 12.9898 + j * 78.233) * 43758.5 % 1 > .25) cc = new THREE.Color(dots[(i * 7 + j * 3) % dots.length]); cc.lerp(f, .12 + kk * .22); Co.push(cc.r, cc.g, cc.b); if (i < N && j < M) { const q = i * (M + 1) + j; I.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1); } } const G2 = new THREE.BufferGeometry(); G2.setAttribute('position', new THREE.Float32BufferAttribute(Pp, 3)); G2.setAttribute('color', new THREE.Float32BufferAttribute(Co, 3)); G2.setIndex(I); G2.computeVertexNormals(); const mm = new THREE.Mesh(G2, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })); mm.frustumCulled = false; g.add(mm); };
+    const arch = (q, w, hgt, u, y, o, c) => { q.b('plain', w, hgt - w / 2, .06, u, y, o, c); put('plain', new THREE.CircleGeometry(w / 2, 16, 0, Math.PI), q.at(u, y + hgt - w / 2, o + .03), c); };
+    if (k === 'alg') { // la Grande Poste : néo-mauresque, blanche, trois grands arcs outrepassés sur le parvis
+      const x = -65, z0 = 160, W = 44; B('plas', W, 15, 20, x, 0, z0 + 10, { c: 0xf6f4ee, hit: 1, s: 4 }); B('plas', 16, 21, 16, x, 0, z0 + 9, { c: 0xf6f4ee, hit: 1, s: 4 });
+      const q = face(x - W / 2, x + W / 2, z0, z0 + 20, 'n'); for (const u of [-5, 0, 5]) arch(q, 4, 11, u, 0, .1, 0x2a2620); for (const u of [-17, -12, 12, 17]) { arch(q, 2.6, 6, u, 1, .08, 0x2e3a44); arch(q, 2.6, 4, u, 8, .08, 0x2e3a44); }
+      for (const s of [-1, 1]) { B('plas', 6, 19, 6, x + s * (W / 2 - 3), 0, z0 + 3, { c: 0xf6f4ee, hit: 1, s: 4 }); put('plas', new THREE.SphereGeometry(2.4, 14, 8, 0, 6.3, 0, 1.6), M4(x + s * (W / 2 - 3), 19, z0 + 3), 0xf2eee4); }
+      put('plas', new THREE.SphereGeometry(5.5, 18, 10, 0, 6.3, 0, 1.6), M4(x, 21, z0 + 9), 0xf2eee4); B('slab', W + .6, .6, 20.6, x, 15, z0 + 10, { c: 0xe8e2d4 });
+      for (const s of [-1, 1]) for (let i = 0; i < 6; i++) tree(x + s * (8 + i * 6), z0 - 12, 6);
+      ridge(-330, -300, -330, 300, 70, 0x6a7350, [0xf2efe8, 0xe8e3d8, 0xdcd6c8]); // les hauteurs bâties d'El Biar et de Bouzaréah
+      house(...D.pts.jailbox, ['n'], 2, 0xf2f0ea, { blind: 1, enter: 1, jail: 1, flat: 1 }); pts.jailName = 'Immeuble de la rue Ben M’hidi'; pts.jailSay = 'On a la clé. L’immeuble aux volets fermés, porte côté rue.';
+    }
+    if (k === 'tun') { // cathédrale Saint-Vincent-de-Paul, et la Porte de France (Bab el Bhar)
+      const x = 131, z1 = -30, W = 28, c0 = 0xe3d3b0; B('plas', W, 18, 28, x, 0, z1 - 14, { c: c0, hit: 1, s: 4 }); const q = face(x - W / 2, x + W / 2, z1 - 28, z1, 's'); arch(q, 4.4, 8, 0, 0, .1, 0x2a2018); arch(q, 2.4, 5.5, -7, 0, .1, 0x2a2018); arch(q, 2.4, 5.5, 7, 0, .1, 0x2a2018); put('glass', new THREE.CircleGeometry(2.6, 24), q.at(0, 12, .12), 0x5a4a6a);
+      for (const s of [-1, 1]) { B('plas', 7, 30, 7, x + s * 11, 0, z1 - 3.5, { c: c0, hit: 1, s: 4 }); put('plas', new THREE.CylinderGeometry(1.6, 3.4, 4, 8), M4(x + s * 11, 32, z1 - 3.5), c0); }
+      cyl('plas', 6, 6.4, 6, x, 18, z1 - 16, c0, 20); put('plas', new THREE.SphereGeometry(6, 20, 10, 0, 6.3, 0, 1.6), M4(x, 24, z1 - 16), 0xcab07a);
+      const px = -144, pz = 40; B('ash', 6, 11, 4, px - 5, 0, pz, { c: 0xd8c39a, hit: 1 }); B('ash', 6, 11, 4, px + 5, 0, pz, { c: 0xd8c39a, hit: 1 }); B('ash', 4, 3.4, 4, px, 7.6, pz, { c: 0xd8c39a }); put('ash', new THREE.CylinderGeometry(2, 2, 4, 16, 1, false, 0, Math.PI), M4(px, 7.6, pz, H, 0, H), 0xd8c39a);
+      for (let i = 0; i < 8; i++) B('ash', .9, 1, 4.2, px - 7 + i * 2, 11, pz, { c: 0xd2bb90 });
+      for (let i = 0; i < 16; i++) { tree(-120 + i * 16, 20 - i * 3.3, 7); } // le terre-plein planté de l'avenue
+    }
+    if (k === 'val') { // l'ascenseur funiculaire au flanc du cerro, le Muelle Prat sur la baie
+      const x = 150, za = 112, zb = 168, y1 = 30; for (const s of [-1, 1]) beam('metal', V(x + s * .8, .6, za), V(x + s * .8, y1, zb), .12, 0x3a3a3a); for (let z = za + 4; z < zb; z += 7) { const y = (z - za) / (zb - za) * y1; B('plain', .3, y, .3, x - 1.4, 0, z, { c: 0x5a4a3a }); B('plain', .3, y, .3, x + 1.4, 0, z, { c: 0x5a4a3a }); B('plain', 3.2, .3, .3, x, y, z, { c: 0x4a3a2a }); }
+      B('plas', 6, 4, 5, x, 0, za - 3, { c: 0xd9a441, hit: 1 }); B('plas', 7, 4.5, 6, x, y1, zb + 2, { c: 0xc8553d }); B('plain', 7, 30, 6, x, 0, zb + 2, { c: 0x6a5a4a, hit: 1 });
+      const cab = new THREE.Group(); const cm = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.6, 3.4), new THREE.MeshStandardMaterial({ color: 0xc23b2e, roughness: .6 })); cm.position.y = 1.5; cab.add(cm); cab.position.set(x, (130 - za) / (zb - za) * y1, 130); cab.rotation.x = -Math.atan2(y1, zb - za); g.add(cab);
+      text('ASCENSOR', 4, .6, 70, '#ffffff', x, 3.2, za - .4, Math.PI, '#2a3a5a');
+      B('plain', 8, .35, 36, -5, .05, -186, { c: 0x6a5a48 }); for (let z = -170; z > -205; z -= 4) for (const s of [-1, 1]) cyl('plain', .18, .18, 2, -5 + s * 3.6, -1.6, z, 0x3a2e22, 6); pts.docks = [[-9.6, -.4, -204, -167]];
+      for (const [dx, dz] of D.pts.docks) { B('plain', 4, .25, 2.4, dx, .05, dz - 1, { c: 0x6a4a30 }); pts.docks.push([dx - 2.6, dx + 2.6, dz - 3, dz + .6]); } pts.boats = D.pts.boats;
+      ridge(-300, 330, 300, 330, 95, 0x7a7a5a, [0xd9a441, 0xc8553d, 0x4f7cac, 0x7fa36a, 0xe6c86e, 0xe8e2d4, 0xb86b8f]); // les cerros couverts de maisons de couleur
+    }
+    if (k === 'nyc') { // Trinity Church au bout de Wall Street, et Federal Hall
+      const x = -200, z = 4, c0 = 0x5e4a3e; B('ash', 20, 17, 44, x - 4, 0, z, { c: c0, hit: 1 }); roof(x - 14, x + 6, z - 22, z + 22, 17, 7, 0x3a3634, true); B('ash', 10, 42, 10, x + 10, 0, z, { c: c0, hit: 1 }); put('ash', new THREE.ConeGeometry(4.6, 44, 8), M4(x + 10, 64, z), 0x544236);
+      for (const s of [-1, 1]) for (let i = 0; i < 4; i++) cyl('ash', .4, .4, 4, x + 10 + s * 4.6, 42, z + (i - 1.5) * 3, c0, 6); const q = face(x + 5, x + 15, z - 5, z + 5, 'e'); arch(q, 3, 8, 0, 0, .1, 0x1c1410); put('glass', new THREE.CircleGeometry(1.6, 18), q.at(0, 14, .12), 0x3a4a6a);
+      for (let i = 0; i < 14; i++) B('ash', .5, .8 + rnd(), .2, x - 12 + rnd(14), 0, z + (rnd() < .5 ? -26 : 26) + rnd(-3, 3), { c: 0x7a7670 }); // le cimetière
+      const fx = -124, fz = -46, cf = 0xd2cdc2; B('ash', 26, 1.6, 18, fx, 0, fz, { c: cf, hit: 1 }); B('ash', 22, 12, 12, fx, 1.6, fz - 2, { c: cf, hit: 1 }); for (let i = 0; i < 6; i++) cyl('ash', .75, .85, 10, fx - 9 + i * 3.6, 1.6, fz + 5.6, 0xe2ddd2, 14);
+      put('ash', new THREE.CylinderGeometry(4, 4, 23, 3, 1), M4(fx, 13.6, fz + 5.2, H, 0, H).multiply(new THREE.Matrix4().makeScale(.6, 1, .4)), cf); B('ash', 23, 1.4, 14, fx, 11.6, fz - 1, { c: 0xc8c2b6 }); for (let i = 0; i < 7; i++) B('ash', 26, .2, .6, fx, 1.4 - i * .2, fz + 9.3 + i * .6, { c: cf });
+      cyl('metal', .6, .7, 2.4, fx, 1.6, fz + 8.2, 0x4a5a52, 10); cyl('metal', .45, .35, 1.9, fx, 4, fz + 8.2, 0x50625a, 10);
+      house(...D.pts.jailbox, ['n'], 3, 0x9c6b50, { blind: 1, enter: 1, jail: 1, flat: 1 }); pts.jailName = 'Immeuble de Pearl Street'; pts.jailSay = 'On a la clé. L’immeuble de brique, porte côté rue.';
+    }
+    if (k === 'kyo') { // la porte ouest du sanctuaire Yasaka, et la pagode Yasaka-no-tō
+      const x = 178, z = -178, ver = 0xc8402a; for (const s of [-1, 1]) for (const t of [-1, 1]) cyl('plain', .45, .45, 9, x + s * 5.5, 0, z + t * 2.4, ver, 12); for (const s of [-1, 0, 1]) cyl('plain', .4, .4, 9, x + s * 2.8, 0, z, ver, 10);
+      B('plain', 14, 3.4, 6, x, 5.6, z, { c: ver }); B('plas', 13, 2.2, 5.2, x, 9, z, { c: 0xf2ece0 }); for (const [y, w] of [[8.6, 16.5], [12, 15]]) { B('slab', w, .5, 8.6, x, y, z, { c: 0x2f3a36 }); roof(x - w / 2 + .6, x + w / 2 - .6, z - 3.6, z + 3.6, y + .5, 1.8, 0x3a4440, false); }
+      B('ash', 16, .6, 3, x, 0, z + 6, { c: 0xb8b0a0 }); for (let i = 0; i < 5; i++) B('ash', 16, .2, .6, x, .6 - i * .12, z + 7.8 + i * .6, { c: 0xb0a898 }); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) cyl('plain', .2, .2, .6, x + s * (3 + i * 1.4), 7.5, z + 3.2, 0xf6f0e0, 8);
+      const px = -33, pz = 222, cw = 0x6a3a2a; let y = 0; for (let i = 0; i < 5; i++) { const w = 8.6 - i * .9, hh = i ? 5.6 : 7; B('plain', w, hh, w, px, y, pz, { c: cw, hit: !i }); B('plas', w - .2, hh * .4, w + .05, px, y + hh * .3, pz, { c: 0xe8e0cc }); y += hh; const r = w + 3.4; put('slab', new THREE.CylinderGeometry(r * .5, r * .74, 1.2, 4, 1), M4(px, y + .4, pz, 0, Math.PI / 4), 0x30302e); y += 1; }
+      cyl('metal', .25, .4, 10, px, y, pz, 0x5a5048, 8); for (let i = 0; i < 9; i++) cyl('metal', .7, .7, .14, px, y + 1.5 + i * .8, pz, 0x6a5a48, 12);
+      ridge(330, -300, 330, 300, 110, 0x2f4a2a); // Higashiyama, boisé
+    }
+    if (k === 'kra') { // le Rynek : les Sukiennice au milieu, Notre-Dame (Mariacki) à l'angle
+      const x = -85, z = 20, c0 = 0xe2c89c; B('ash', 16, 11, 100, x, 0, z, { c: c0, hit: 1 }); roof(x - 8, x + 8, z - 50, z + 50, 11, 5, 0x9a4a32, true); for (const f of ['e', 'w']) { const q = face(x - 8, x + 8, z - 50, z + 50, f); for (let i = 0; i < 17; i++) arch(q, 3.6, 5, -48 + i * 6, 0, .1, 0x2a2018); }
+      for (let i = 0; i < 25; i++) for (const s of [-1, 1]) B('ash', .5, 2.2, .6, x + s * 8, 11, z - 48 + i * 4, { c: 0xe8d4ac }); for (const s of [-1, 1]) B('ash', 16, 5, 1, x, 11, z + s * 50, { c: c0 });
+      const mx = 41, mz = -50, cb = 0x9c4a32; B('brick', 60, 22, 20, mx + 22, 0, mz, { c: cb, hit: 1 }); roof(mx - 8, mx + 52, mz - 10, mz + 10, 22, 9, 0x3e4a44, false);
+      B('brick', 10, 80, 10, mx - 8, 0, mz - 6, { c: cb, hit: 1 }); put('metal', new THREE.ConeGeometry(4.6, 22, 8), M4(mx - 8, 91, mz - 6), 0x2f4a3e); for (const [ox, oz] of [[-4, -4], [4, -4], [-4, 4], [4, 4]]) put('metal', new THREE.ConeGeometry(.8, 7, 6), M4(mx - 8 + ox, 83.5, mz - 6 + oz), 0x2f4a3e);
+      B('brick', 9, 69, 9, mx - 8, 0, mz + 6.5, { c: cb, hit: 1 }); put('metal', new THREE.SphereGeometry(3.2, 12, 8, 0, 6.3, 0, 1.6), M4(mx - 8, 69, mz + 6.5), 0x2f4a3e); cyl('metal', .3, .6, 6, mx - 8, 72, mz + 6.5, 0x2f4a3e, 8);
+      const q = face(mx - 13, mx - 3, mz - 11, mz + 11, 'w'); arch(q, 3.4, 9, 0, 0, .1, 0x1c1410); put('glass', new THREE.CircleGeometry(2.6, 20), q.at(0, 16, .12), 0x3a3a5a);
+      cyl('ash', 4, 4, 1, -150, 0, 60, 0xcfc6b4, 16); cyl('metal', .8, 1, 3.6, -150, 1, 60, 0x3f4a44, 10); // le monument à Mickiewicz
+    }
+    Object.assign(pts, D.pts, { ride: D.pts.ride, med: D.pts.med }); if (k === 'val') { pts.boats = D.pts.boats; pts.docks ||= []; }
+    if (pts.jail) pts.hostages = pts.jail.inside;
+  }
   function morteau() {
     const CO = 0xf1eee6, CO2 = 0xc9c6be, P2 = [0xe6dccb, 0xd4c7ae, 0xe9e1d2, 0xcbbd9f, 0xdcd0b8, 0xc4b597, 0xe2d8c4, 0xd0c2a6], pv = i => P2[i % 8];
     const wx = (x0, x1, z, h, gaps = [], c = CO) => { let a = x0; for (const [g0, g1] of [...gaps, [x1, x1]]) { if (g0 - a > .05) B('plas', g0 - a, h, .3, (a + g0) / 2, 0, z, { c, hit: 1 }); if (g1 > g0) B('plas', g1 - g0, h - 2.4, .3, (g0 + g1) / 2, 2.4, z, { c }); a = g1; } };
