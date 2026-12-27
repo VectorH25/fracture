@@ -1,6 +1,7 @@
 // Corps construits d'après une planche de face, de profil et de dos : volume mesuré sur les trois vues,
 // texture projetée depuis la vue qui regarde chaque face, posé sur le squelette des troupes.
 import * as THREE from 'three';
+const bin = async u => { const t = atob((await import(u)).default), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a.buffer; };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export async function chargeSilhouette(n) {
@@ -87,7 +88,7 @@ export function matiereSilhouette(T) {
 
 // ---------- maillage détaillé (généré par IA depuis la planche) : os recalés sur la planche, peau par proximité ----------
 export async function chargeMaillage(n) {
-  try { const r = await fetch(`img/m_${n}.bin`); if (!r.ok) return null; const b = await r.arrayBuffer(), L = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, L)).trim()); let o = 4 + L;
+  try { const b = await bin(`./d_m_${n}.js`), L = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, L)).trim()); let o = 4 + L;
     const P = new Float32Array(b.slice(o, o + h.nv * 12)); o += h.nv * 12; const N = new Int8Array(b.slice(o, o + h.nv * 3)); o += h.nv * 3; o += (4 - (h.nv * 3) % 4) % 4; const I = h.i32 ? new Uint32Array(b.slice(o, o + h.ni * 4)) : new Uint16Array(b.slice(o, o + h.ni * 2)); return { P, N, I, nv: h.nv }; } catch (e) { return null; }
 }
 export function osRecales(T, h, X, helm) {
