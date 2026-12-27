@@ -11,7 +11,8 @@ import { WEAPONS, byId, ATT, canAtt } from './weapons.js';
 import { Vehicle, setWater } from './vehicles.js';
 import { CH, picker } from './chars.js';
 import { createNet } from './net.js';
-import { engine, initAudio, sfx, speak, ambience, setMute, pauseAudio, audio } from './audio.js';
+import { engine, initAudio, sfx, speak, ambience, setMute, pauseAudio, audio, musique, intensite, decor, VOIX } from './audio.js';
+const MUS = {"alg": "sud", "tun": "sud", "val": "port", "nyc": "metro", "kyo": "kyo", "kra": "est", "adria": "nuit", "town": "jura", "besac": "jura", "mont": "ville", "orn": "jura", "belf": "ville", "mout": "jura", "vau": "ville", "mort": "jura"}, AMBK = {"alg": "foule", "tun": "foule", "val": "houle", "nyc": "ville", "kyo": "ville", "kra": "foule", "adria": "vent", "town": "ville", "besac": "ville", "mont": "ville", "orn": "vent", "belf": "ville", "mout": "vent", "vau": "ville", "mort": "ville"};
 import { setKind, pickKind, cinema } from './plus.js';
 import { createPvp, STAGE as ARENA } from './pvp.js';
 import { createOps, STAGE as OPER } from './operations.js'; import OPDATA from './ops_data.js';
@@ -97,7 +98,7 @@ const BASE = new Set(Object.values(W.kit.MAT));
 function drop(m) { if (!m.city || !m.group) return; const seen = new Set(); m.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); for (const mt of [].concat(o.material)) if (!BASE.has(mt) && !seen.has(mt)) { seen.add(mt); mt.map?.dispose?.(); mt.dispose(); } } }); scene.remove(m.group); m.group = null; }
 const PT = id => MAPS[id].pts || {};
 let MP = null;
-function setMap(id) { const m = MAPS[id]; if (MP === m) return; MP = m; ensure(m); setWater(m.water || (m.wt || []).map(v => [v.x, v.y, v.z, v.w])); for (const q of Object.values(MAPS)) if (q !== m) { if (q.city) drop(q); else q.group.visible = false; } m.group.visible = true; useMap(m); if (m.water) blockNav(m.water, m.pts.docks); SUN.copy(m.sun); sky.dome.material.uniforms.t.value = m.tex; scene.environment = m.env; ground.U.town.value = m.town; fx.setMap(m); m.clock?.();
+function setMap(id) { const m = MAPS[id]; if (MP === m) return; MP = m; ensure(m); setWater(m.water || (m.wt || []).map(v => [v.x, v.y, v.z, v.w])); for (const q of Object.values(MAPS)) if (q !== m) { if (q.city) drop(q); else q.group.visible = false; } m.group.visible = true; useMap(m); musique(MUS[m.id] || 'ville'); decor(AMBK[m.id] || 'vent'); if (m.water) blockNav(m.water, m.pts.docks); SUN.copy(m.sun); sky.dome.material.uniforms.t.value = m.tex; scene.environment = m.env; ground.U.town.value = m.town; fx.setMap(m); m.clock?.();
   const U = ground.U; U.rs.value.forEach((v, i) => { const q = m.rs?.[i]; q ? v.set(q[0], q[1], q[2], q[3]) : v.copy(FAR); U.rw.value[i] = q ? q[4] : 0; }); U.gzr.value.forEach((v, i) => v.copy(m.gzr?.[i] || NOW)); U.wt.value.forEach((v, i) => v.copy(m.wt?.[i] || NOW)); U.cwz.value.copy(m.cwz || FAR); U.pv0.value.set(...(m.pv0 || [.34, .27, .185])); U.pv1.value.set(...(m.pv1 || [.46, .385, .28])); }
 
 // ---------- état ----------
@@ -703,7 +704,7 @@ function tick(dt) {
 function loop(now) {
   requestAnimationFrame(loop); const raw = now - prev; prev = now; const dt = clamp(raw / 1000, 0, .05); gamepad(dt); if (PVP.on && (mode === 'pause' || mode === 'arm')) { time += dt; if (NET.guest) NET.guestTick(dt); else NET.hostTick(dt); PVP.tick(dt); } if (mode === 'pause' || mode === 'fly' || mode === 'arm' || mode === 'end' || document.hidden) return;
   if (mode === 'play') { tick(dt); if (mode !== 'play') return; } else { time += dt; }
-  fx.update(dt, cam.position, time); draw(); if (mode === 'play') { overlay(dt); if (fr++ % 2 === 0) minimap(); if (fr % 4 === 0) hud(); }
+  fx.update(dt, cam.position, time); if ((G.cbtT = (G.cbtT || 0) - dt) < 0) { G.cbtT = .5; const px = cam.position.x, pz = cam.position.z; let n = 0; for (const f of foes) if (!f.dead && (f.see > .3 || f.sup > .2) && Math.hypot(f.p.x - px, f.p.z - pz) < 75) n++; intensite(mode !== 'play' ? .15 : n ? Math.min(1, .55 + n * .1) : (time - (G.lastFight || -99) < 10 ? .5 : .22)); } draw(); if (mode === 'play') { overlay(dt); if (fr++ % 2 === 0) minimap(); if (fr % 4 === 0) hud(); }
   // netteté adaptée à la machine
   moy += (raw - moy) * .05; if (moy > 26) slow += dt; else slow = 0; if (moy < 17.5 && pr < prMax) fast += dt; else fast = 0; if (slow > 1.6 && pr > .55) { pr = Math.max(.55, pr * .82); fx.q = Math.max(.55, fx.q * .85); slow = 0; moy = 20; resize(); } if (fast > 8) { pr = Math.min(prMax, pr * 1.12); fast = 0; resize(); }
 }
