@@ -467,17 +467,21 @@ export function buildTown(scene, K, city = 'pontarlier') {
       K.addMat('tow', std({ roughness: .7, map: canvasTex(96, 102, (c, w, h) => { c.fillStyle = '#efefef'; c.fillRect(0, 0, w, h); for (let i = 0; i < 700; i++) { const v = Math.random() * 255 | 0; c.fillStyle = `rgba(${v},${v},${v},.06)`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } for (const x of [10, 52]) { const q = c.createLinearGradient(0, 22, 0, 82); q.addColorStop(0, '#7f8f9a'); q.addColorStop(1, '#232a30'); c.fillStyle = q; c.fillRect(x, 22, 34, 60); c.fillStyle = '#bdbdbd'; c.fillRect(x + 16, 22, 2, 60); } c.fillStyle = '#d6d6d6'; c.fillRect(0, 90, w, 6); }, true) }));
       K.addMat('kos', std({ roughness: .9, map: canvasTex(96, 102, (c, w, h) => { c.fillStyle = '#8a8a8a'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a2a2a'; c.fillRect(8, 10, 80, 70); c.fillStyle = '#b0b0b0'; for (let x = 10; x < 88; x += 5) c.fillRect(x, 10, 2.4, 70); c.fillStyle = '#6a6a6a'; c.fillRect(0, 84, w, 4); }, true) }));
     }
+    // façades photographiques (images Gemini) : 2 travées × 2 étages par répétition, 6,4 m de côté
+    const fk = { alg: 'f_alg', tun: 'f_alg', val: 'f_val', nyc: 'f_nyc', kyo: 'f_kyo', kra: 'f_kra' }[k];
+    if (fk && !K.MAT[fk]) { const t = new THREE.TextureLoader().load(`img/${fk}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; K.addMat(fk, std({ map: t, roughness: .82 })); }
+    const fkt = c => new THREE.Color(0xffffff).lerp(new THREE.Color(c), k === 'alg' || k === 'tun' || k === 'kra' ? .3 : 0);
     const pv = i => S.pal[i % S.pal.length];
     // un immeuble : rez-de-chaussée, étages texturés, toiture selon la ville
     const bld = (x0, x1, z0, z1, faces, fl, c) => {
       const G = 3.6, F = 3.2, h = G + fl * F, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, Dd = z1 - z0, az = faces[0] === 'e' || faces[0] === 'w';
-      B('plas', W, G, Dd, cx, 0, cz, { c: C(c, .9), hit: 1, s: 4 }); B(S.tex(fl), W, fl * F, Dd, cx, G, cz, { c, hit: 1, s: 3.2 });
+      B('plas', W, G, Dd, cx, 0, cz, { c: C(c, .9), hit: 1, s: 4 }); if (fk) B(fk, W, fl * F, Dd, cx, G, cz, { c: fkt(c), hit: 1, s: 6.4 }); else B(S.tex(fl), W, fl * F, Dd, cx, G, cz, { c, hit: 1, s: 3.2 });
       if (S.flat) { B('slab', W + .3, .55, Dd + .3, cx, h, cz, { c: C(c, .82) }); if (fl > 6) B('slab', W * .4, 3, Dd * .4, cx + W * .1, h + .5, cz, { c: 0x6a6a6a }); }
       else roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), S.roof[rnd(S.roof.length) | 0], az);
       for (const f of faces) { const q = face(x0, x1, z0, z1, f), L = q.L, n = Math.max(1, Math.round(L / 5));
         if (S.wood) { q.b('kos', L - .4, 2.6, .08, 0, .2, .04, C(c, 1.2)); q.b('slab', L, .18, .9, 0, G - .2, .45, 0x3a3c40); }
         else for (let i = 0; i < n; i++) { const u = -L / 2 + L * (i + .5) / n; if (rnd() < S.shop) { q.b('plain', L / n - .5, 2.9, .06, u, 0, .02, 0x14110e); q.b('glass', L / n - 1.3, 2, .05, u, .5, .06, 0x3a464e); } else q.b('plain', 1.1, 2.4, .05, u, 0, .03, 0x2e2620); }
-        if (S.balc) for (let j = 0; j < Math.min(fl, 6); j++) if (j === 0 || rnd() < .55) { const y = G + j * F; q.b('slab', L - .4, .12, .7, 0, y, .35, S.trim); q.b('metal', L - .4, .9, .03, 0, y + .12, .68, 0x1c1c1c); }
+        if (S.balc && !fk) for (let j = 0; j < Math.min(fl, 6); j++) if (j === 0 || rnd() < .55) { const y = G + j * F; q.b('slab', L - .4, .12, .7, 0, y, .35, S.trim); q.b('metal', L - .4, .9, .03, 0, y + .12, .68, 0x1c1c1c); }
         if (S.corn) q.b('slab', L, .6, .5, 0, h - .6, .25, C(c, .8));
       }
     };

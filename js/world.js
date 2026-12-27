@@ -92,25 +92,27 @@ export function makeSky(renderer, scene) {
 export function makeGround(renderer, scene, cob) {
   const rt = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const asph = new THREE.TextureLoader().load('img/asphalte.jpg'); asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.colorSpace = THREE.SRGBColorSpace; asph.anisotropy = 8;
+  const herb = new THREE.TextureLoader().load('img/herbe.jpg'); herb.wrapS = herb.wrapT = THREE.RepeatWrapping; herb.colorSpace = THREE.SRGBColorSpace; herb.anisotropy = 8;
+  cob = new THREE.TextureLoader().load('img/paves.jpg'); cob.wrapS = cob.wrapT = THREE.RepeatWrapping; cob.colorSpace = THREE.SRGBColorSpace; cob.anisotropy = 8;
   const trot = new THREE.TextureLoader().load('img/trottoir.jpg'); trot.wrapS = trot.wrapT = THREE.RepeatWrapping; trot.colorSpace = THREE.SRGBColorSpace; trot.anisotropy = 8;
-  const U = { trot: { value: trot }, asph: { value: asph }, refl: { value: rt.texture }, texM: { value: new THREE.Matrix4() }, time: { value: 0 }, town: { value: 0 }, rs: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1e4, 1e4, 1e4, 1e4)) }, rw: { value: new Array(8).fill(0) }, gzr: { value: Array.from({ length: 4 }, () => new THREE.Vector4(1e4, 1e4, 0, 0)) }, cwz: { value: new THREE.Vector4(1e4, 1e4, 1e4, 1e4) }, wt: { value: [new THREE.Vector4(207, 0, 192.55, 400), ...Array.from({ length: 7 }, () => new THREE.Vector4(1e4, 1e4, 0, 0))] }, pv0: { value: new THREE.Vector3(.34, .27, .185) }, pv1: { value: new THREE.Vector3(.46, .385, .28) } };
+  const U = { herb: { value: herb }, trot: { value: trot }, asph: { value: asph }, refl: { value: rt.texture }, texM: { value: new THREE.Matrix4() }, time: { value: 0 }, town: { value: 0 }, rs: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1e4, 1e4, 1e4, 1e4)) }, rw: { value: new Array(8).fill(0) }, gzr: { value: Array.from({ length: 4 }, () => new THREE.Vector4(1e4, 1e4, 0, 0)) }, cwz: { value: new THREE.Vector4(1e4, 1e4, 1e4, 1e4) }, wt: { value: [new THREE.Vector4(207, 0, 192.55, 400), ...Array.from({ length: 7 }, () => new THREE.Vector4(1e4, 1e4, 0, 0))] }, pv0: { value: new THREE.Vector3(.34, .27, .185) }, pv1: { value: new THREE.Vector3(.46, .385, .28) } };
   const mat = new THREE.MeshStandardMaterial({ map: cob, roughness: 0.62, metalness: 0, envMapIntensity: 0.35 });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 texM;varying vec4 vM;varying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;vM=texM*vec4(vW,1.);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D refl,asph,trot;uniform float time,town;uniform vec4 rs[8],gzr[4],wt[8],cwz;uniform float rw[8];uniform vec3 pv0,pv1;float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,r=b-a;return length(q-r*clamp(dot(q,r)/dot(r,r),0.,1.));}varying vec4 vM;varying vec3 vW;${NOISE}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D refl,asph,trot,herb;uniform float time,town;uniform vec4 rs[8],gzr[4],wt[8],cwz;uniform float rw[8];uniform vec3 pv0,pv1;float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,r=b-a;return length(q-r*clamp(dot(q,r)/dot(r,r),0.,1.));}varying vec4 vM;varying vec3 vW;${NOISE}
       float pud,har;vec2 wn;`)
       .replace('#include <map_fragment>', `
       vec2 w=vW.xz;har=0.;for(int i=0;i<8;i++){vec2 qq=abs(w-wt[i].xy)-wt[i].zw;har=max(har,1.-smoothstep(-.05,.05,max(qq.x,qq.y)));}
       float big=fbm(w*.13+vec2(4.2,1.7)),fine=ns(w*2.3)*.09;
       pud=smoothstep(.475,.535,big+fine-.03);
-      vec2 cu=w*vec2(.5,1.);vec2 cu2=(mat2(.0,1.,-1.,.0)*w)*vec2(.5,1.)+.37;
+      vec2 cu=w*.6;vec2 cu2=(mat2(.0,1.,-1.,.0)*w)*.6+.37;
       vec3 ca=texture2D(map,cu).rgb,cb=texture2D(map,cu2).rgb;float mx=0.;
       vec3 alb=ca;float e=.008;
       float h0=dot(ca,vec3(.333)),hx=dot(texture2D(map,cu+vec2(e,0.)).rgb,vec3(.333)),hz=dot(texture2D(map,cu+vec2(0.,e*2.)).rgb,vec3(.333));
       vec2 stone=clamp(vec2(h0-hx,h0-hz)*3.2,-.8,.8);
-      float gr=.72+.55*fbm(w*.55);alb*=gr*vec3(.62,.60,.58);
+      float gr=.78+.44*fbm(w*.55);alb*=gr*vec3(.80,.78,.76);
       vec2 rp=vec2(ns(w*3.+vec2(time*.7,0.))-.5,ns(w*3.+vec2(7.,time*.8))-.5);
       vec2 rh=vec2(ns(w*1.1+vec2(time*.5,time*.2))-.5,ns(w*1.1+vec2(9.-time*.4,time*.5))-.5)+rp*.6;
       alb=mix(alb,alb*.42,pud);alb=mix(alb,vec3(.018,.024,.026),har);
@@ -123,7 +125,7 @@ export function makeGround(renderer, scene, cob) {
         vec3 road=texture2D(asph,w*.16).rgb*.42*(.85+.3*gn);
         float z=min(min(abs(w.y-cwz.x),abs(w.y-cwz.y)),min(abs(w.y-cwz.z),abs(w.y-cwz.w)));road=mix(road,vec3(.52,.5,.46)*(.6+.5*gn),step(z,1.5)*step(.5,fract(w.x*.72+.15))*step(d,3.));
         float k=smoothstep(3.35,3.4,d);vec3 t=mix(road,pave,k);t=mix(t,vec3(.27,.265,.25)*(.8+.3*gn),smoothstep(3.32,3.37,d)*(1.-smoothstep(3.72,3.77,d)));
-        float gz=0.;for(int i=0;i<4;i++)gz=max(gz,step(abs(w.x-gzr[i].x),gzr[i].z)*step(abs(w.y-gzr[i].y),gzr[i].w));t=mix(t,vec3(.06,.085,.028)*(.5+gn),gz);pud*=(1.-gz)*mix(.8,1.,1.-k)*(1.-har);
+        float gz=0.;for(int i=0;i<4;i++)gz=max(gz,step(abs(w.x-gzr[i].x),gzr[i].z)*step(abs(w.y-gzr[i].y),gzr[i].w));t=mix(t,texture2D(herb,w*.22).rgb*mix(texture2D(herb,w*.031+.5).rgb*1.6,vec3(1.),.5)*.62,gz);pud*=(1.-gz)*mix(.8,1.,1.-k)*(1.-har);
         t*=.78+.34*fbm(w*.4);alb=mix(t*.72,t*.42,pud);wn=mix(vec2(gn-.5)*.22+(jt-.5)*.03*k,rp*.04,pud);
         alb=mix(alb,vec3(.018,.024,.026),har);wn=mix(wn,rh*.30,har);
       }
