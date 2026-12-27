@@ -1,7 +1,7 @@
 // Troupes modélisées : corps habillés, squelette et mouvements capturés, à la place des anciens soldats.
 import * as THREE from 'three';
 import { chargeSilhouette, corpsSilhouette, matiereSilhouette } from './silhouette.js';
-const SIL = { resist: ['resist', 1], occup: ['occup', 1], civh: ['resist', 0], civf: ['resist', 0] }; // planche -> squelette de base, casque
+const SIL = { resist: ['resist', 1], occup: ['occup', 1], civh: ['resist', 0], civf: ['resist', 0], o_ecl: ['occup', 1], o_brute: ['occup', 1], o_snip: ['occup', 1], o_boucl: ['occup', 1], o_pretre: ['occup', 1] }; // planche -> squelette de base, casque
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), kits = {}; let mv = null;
 const TL = new THREE.TextureLoader(), img = async (n, c) => { const t = await TL.loadAsync(`img/${n}.webp`); if (c) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const lis = async n => { const t = atob((await import(`./d_${n}.js`)).default), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b.buffer; };
@@ -47,6 +47,7 @@ function equipe(B, X, nom, SK, root, GP) {
 }
 export const CLIPS = { Idle: 'repos', Walk: null, Run: 'course' }; window.__TROUPES = { CLIPS, get mv() { return mv; }, poseClip(s, nm, u) { const c = mv.c[nm], n = mv.os.length, f = (u - Math.floor(u)) * c.t, i0 = Math.min(c.t - 1, f | 0), S = 1 / 32767; for (let i = 0; i < n; i++) { const p = (i0 * n + i) * 4, d = c.q; s.tB[mv.os[i]].quaternion.set(d[p] * S, d[p + 1] * S, d[p + 2] * S, d[p + 3] * S).normalize(); } s.tB.Hips.position.set(s.tK.X.Hips.x, s.thy + c.h[i0] / 1e4, s.tK.X.Hips.z); s.o.updateMatrixWorld(true); } };
 const COUL = { resist: 0x4a4c32, occup: 0x25282c };
+export const aKit = n => !!kits[n];
 export function habille(s, nom) { // remplace le corps d'un Soldier par un modèle
   const K = kits[nom]; if (!K) return false; const r = new THREE.Group(), B = {}, os = K.h.os.map(q => { const b = new THREE.Bone(), p = q.p >= 0 ? K.h.os[q.p].x : [0, 0, 0]; b.name = q.n; b.position.set(q.x[0] - p[0], q.x[1] - p[1], q.x[2] - p[2]); B[q.n] = b; return b; }); K.h.os.forEach((q, i) => q.p >= 0 ? os[q.p].add(os[i]) : r.add(os[i])); const m = new THREE.SkinnedMesh(K.g, K.mats); m.name = 'corps'; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; r.add(m); r.updateMatrixWorld(true); m.bind(new THREE.Skeleton(os), new THREE.Matrix4()); s.r.traverse(n => { if (n.isSkinnedMesh) n.skeleton.dispose(); }); s.o.remove(s.r); s.o.add(r); s.r = r; s.B = B; s.troupe = nom; if (!K.turn) equipe(B, K.X, nom, m.skeleton, r, K.g);
   const T = K.h.tete; if (COUL[nom] && T && !K.turn) { const H = { b: B.Head, x: T.c?.[0] ?? 0, y: K.X.Head.y + .135, z: K.X.Head.z + .012 }; casque(H, K.X, COUL[nom]); }
