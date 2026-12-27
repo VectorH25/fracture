@@ -89,7 +89,7 @@ export function matiereSilhouette(T) {
 // ---------- maillage détaillé (généré par IA depuis la planche) : os recalés sur la planche, peau par proximité ----------
 export async function chargeMaillage(n) {
   try { const b = await bin(`./d_m_${n}.js`), L = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, L)).trim()); let o = 4 + L;
-    const P = new Float32Array(b.slice(o, o + h.nv * 12)); o += h.nv * 12; const N = new Int8Array(b.slice(o, o + h.nv * 3)); o += h.nv * 3; o += (4 - (h.nv * 3) % 4) % 4; const I = h.i32 ? new Uint32Array(b.slice(o, o + h.ni * 4)) : new Uint16Array(b.slice(o, o + h.ni * 2)); return { P, N, I, nv: h.nv }; } catch (e) { return null; }
+    const P = new Float32Array(b.slice(o, o + h.nv * 12)); o += h.nv * 12; const N = new Int8Array(b.slice(o, o + h.nv * 3)); o += h.nv * 3; o += (4 - (h.nv * 3) % 4) % 4; let UV = null, tex = null; if (h.uv) { UV = new Float32Array(b.slice(o, o + h.nv * 8)); o += h.nv * 8; tex = await new THREE.TextureLoader().loadAsync(`img/m_${n}.jpg`); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; } const I = h.i32 ? new Uint32Array(b.slice(o, o + h.ni * 4)) : new Uint16Array(b.slice(o, o + h.ni * 2)); return { P, N, I, UV, tex, nv: h.nv }; } catch (e) { return null; }
 }
 export function osRecales(T, h, X, helm) {
   const K = X.Head.y + (helm === 1 ? .235 : helm || .2), A = {}; for (const q of h.os) A[q.n] = V(...q.x);
@@ -119,5 +119,5 @@ export function corpsMaillage(M, h, X, helm) {
     const ok = allow[best[3]], acc = new Map(); for (const s of S) { if (!ok.includes(s[3])) continue; if (s[3] === 'T' && best[3] !== 'T' && !/Spine|Hips/.test(h.os[s[2]].n)) continue; const q = dist(s); acc.set(s[2], (acc.get(s[2]) || 0) + 1 / (q + .015) ** 6); }
     const tp = [...acc].sort((a, b) => b[1] - a[1]).slice(0, 4), tot = tp.reduce((s, x) => s + x[1], 0); tp.forEach(([k, w], j) => { si[i * 4 + j] = k; sw[i * 4 + j] = w / tot; }); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); g.setAttribute('aRest', new THREE.BufferAttribute(rest, 3)); g.setAttribute('aRN', new THREE.BufferAttribute(nrm.slice(), 3));
-  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); g.setIndex(new THREE.BufferAttribute(M.I, 1)); g.addGroup(0, M.I.length, 0); g.boundingSphere = new THREE.Sphere(V(0, 1, 0), 2.4); return g;
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); if (M.UV) g.setAttribute('uv', new THREE.BufferAttribute(M.UV, 2)); g.setIndex(new THREE.BufferAttribute(M.I, 1)); g.addGroup(0, M.I.length, 0); g.boundingSphere = new THREE.Sphere(V(0, 1, 0), 2.4); return g;
 }
