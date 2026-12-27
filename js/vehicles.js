@@ -1,6 +1,8 @@
 // Véhicules à conduire (blindé à tourelle, tout-terrain) et blindé ennemi. Modèles inventés.
 import * as THREE from 'three';
 import { rbox, merge, M4, pushOut, boxes } from './world.js';
+import { VEH3, pret3d } from './vehicule3d.js';
+export const vehPrets = pret3d({ vbl: 'blinde', jeep: 'toutterrain', foe: 'blinde_ennemi', sedan: 'voiture', van: 'van', boat: 'barque' });
 const H = Math.PI / 2, V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const TYPES = {
   vbl: { n: 'Blindé', hp: 900, vmax: 17, acc: 6.5, turn: .8, L: 4.9, W: 2.35, turret: 1, armor: .35, cam: 8 },
@@ -77,6 +79,7 @@ export class Vehicle {
     this.wh = []; const wr = t.wr || (type === 'jeep' ? .42 : .5), wg = new THREE.CylinderGeometry(wr, wr, wr * .78, 20).rotateX(H), hub = new THREE.CylinderGeometry(.22, .22, .42, 10).rotateX(H), wm = new THREE.MeshStandardMaterial({ color: 0x121212, roughness: .9 }), hm = new THREE.MeshStandardMaterial({ color: 0x3a3a36, roughness: .5, metalness: .5 });
     const xs = t.wx || (type === 'jeep' ? [1.35, -1.3] : [t.L / 2 - 1, -t.L / 2 + .95]), zs = t.wz ?? t.W / 2 - .12; for (const wx of xs) for (const s of [-1, 1]) { const w = new THREE.Group(), m = new THREE.Mesh(wg, wm), hb = new THREE.Mesh(hub, hm); m.castShadow = true; w.add(m, hb); w.position.set(wx, wr, s * zs); w.front = wx > 0; this.o.add(w); this.wh.push(w); }
     if (t.turret) { this.tur = turret(type, c); this.tur.position.set(type === 'pick' ? -1.5 : -.35, type === 'foe' ? 2.42 : type === 'pick' ? 1.1 : 2.2, 0); this.o.add(this.tur); }
+    const M3 = VEH3[type]; if (M3) { this.body.visible = false; this.wh.forEach(w => w.visible = false); if (this.tur) this.tur.traverse(q => { if (q.isMesh) q.visible = false; }); const m3 = new THREE.Mesh(M3.g, M3.m); m3.castShadow = m3.receiveShadow = true; m3.scale.setScalar(t.L); this.o.add(m3); this.body3 = m3; }
     this.box = { x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0 }; boxes.push(this.box); this.sync(); this.pose(); scene.add(this.o);
   }
   get fwd() { return V(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); }
@@ -95,7 +98,7 @@ export class Vehicle {
   pose() { this.o.position.set(this.p.x, this.p.y, this.p.z); this.o.rotation.set(this.roll, this.yaw, this.pitch, 'YXZ'); for (const w of this.wh) { w.rotation.set(0, w.front ? this.st * .45 : 0, -this.wheel, 'YXZ'); } if (this.tur) { this.tur.rotation.y = this.ty - this.yaw; this.tur.gun.rotation.z = this.tp; } }
   aim(yaw, pitch, dt) { const d = Math.atan2(Math.sin(yaw - this.ty), Math.cos(yaw - this.ty)); this.ty += Math.sign(d) * Math.min(Math.abs(d), dt * (this.type === 'foe' ? 1.1 : 6)); this.tp += (Math.max(-.2, Math.min(.5, pitch)) - this.tp) * Math.min(1, dt * 6); }
   muzzle(o) { this.o.updateMatrixWorld(true); return o.set(this.tur.tip, 0, 0).applyMatrix4(this.tur.gun.matrixWorld); }
-  wreck() { this.dead = 1; this.sp = 0; this.body.traverse(m => { if (m.isMesh && m.material !== glass) { m.material = m.material.clone(); m.material.color?.setScalar(.12); if (m.material.vertexColors) m.material.color.setScalar(.12); } }); if (this.tur) { this.tur.rotation.z = .4; this.tur.position.y += .2; } this.sync(); }
+  wreck() { this.dead = 1; this.sp = 0; if (this.body3) { this.body3.material = this.body3.material.clone(); this.body3.material.onBeforeCompile = VEH3[this.type].m.onBeforeCompile; this.body3.material.color.setScalar(.15); } this.body.traverse(m => { if (m.isMesh && m.material !== glass) { m.material = m.material.clone(); m.material.color?.setScalar(.12); if (m.material.vertexColors) m.material.color.setScalar(.12); } }); if (this.tur) { this.tur.rotation.z = .4; this.tur.position.y += .2; } this.sync(); }
   hide() { this.box.y0 = this.box.y1 = -1e5; }
   remove() { this.scene.remove(this.o); const i = boxes.indexOf(this.box); if (i >= 0) boxes.splice(i, 1); }
 }
