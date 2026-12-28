@@ -80,7 +80,7 @@ export class Vehicle {
     const xs = t.wx || (type === 'jeep' ? [1.35, -1.3] : [t.L / 2 - 1, -t.L / 2 + .95]), zs = t.wz ?? t.W / 2 - .12; for (const wx of xs) for (const s of [-1, 1]) { const w = new THREE.Group(), m = new THREE.Mesh(wg, wm), hb = new THREE.Mesh(hub, hm); m.castShadow = true; w.add(m, hb); w.position.set(wx, wr, s * zs); w.front = wx > 0; this.o.add(w); this.wh.push(w); }
     if (t.turret) { this.tur = turret(type, c); this.tur.position.set(type === 'pick' ? -1.5 : -.35, type === 'foe' ? 2.42 : type === 'pick' ? 1.1 : 2.2, 0); this.o.add(this.tur); }
     const M3 = VEH3[type]; if (M3) { this.body.visible = false; this.wh.forEach(w => w.visible = false); if (this.tur) this.tur.traverse(q => { if (q.isMesh) q.visible = false; }); const m3 = new THREE.Mesh(M3.g, M3.m); m3.castShadow = m3.receiveShadow = true; m3.scale.setScalar(t.L); this.o.add(m3); this.body3 = m3; }
-    this.box = { x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0 }; boxes.push(this.box); this.sync(); this.pose(); scene.add(this.o);
+    this.box = { x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0, obj: this.o }; boxes.push(this.box); this.sync(); this.pose(); scene.add(this.o);
   }
   get fwd() { return V(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); }
   sync() { const a = Math.abs(Math.cos(this.yaw)), b = Math.abs(Math.sin(this.yaw)), hx = (this.t.L * a + this.t.W * b) / 2 * .92, hz = (this.t.L * b + this.t.W * a) / 2 * .92; Object.assign(this.box, { x0: this.p.x - hx, x1: this.p.x + hx, z0: this.p.z - hz, z1: this.p.z + hz, y0: this.p.y + .25, y1: this.p.y + (this.t.h || (this.t.turret ? 2.5 : 1.9)) }); if (this.dead) this.box.y1 = this.p.y + 1.6; }
