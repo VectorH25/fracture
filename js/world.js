@@ -137,7 +137,7 @@ export function makeGround(renderer, scene, cob) {
       float dist=length(cameraPosition-vW);
       vec2 ru=vM.xy/vM.w+wn*mix(.085,.16,har)/(1.+dist*.05);
       vec3 rf=textureLod(refl,ru,mix(3.2,mix(.0,.9,har),wet)).rgb;
-      float fr=mix(.10+.55*pow(1.-cs,4.),.30+.70*pow(1.-cs,2.6),wet);fr=mix(fr,.12+.88*pow(1.-cs,3.),har);
+      float fr=mix(.035+.30*pow(1.-cs,5.),.30+.70*pow(1.-cs,2.6),wet);fr=mix(fr,.12+.88*pow(1.-cs,3.),har);
       outgoingLight=mix(outgoingLight,rf*mix(.95,.93,wet),clamp(fr,0.,.96));
       #include <opaque_fragment>`);
   };
@@ -390,7 +390,7 @@ export async function buildWorld(scene) {
     B('plain', 1.6, .9, .12, x - w * .18, 0, z - d * .12, { c: 0x5a4030, hit: 1 }); crate(x + w / 2 - t - .5, z0 + t + .5, .8); crate(x + w / 2 - t - .45, z0 + t + .5, .6, .8); B('plain', .5, 1.8, 1.2, x0 + t + .25, 0, z + d * .2, { c: 0x6b5644, hit: 1 });
     return [[x + w * .12, z + d * .18], [x - w * .25, z + d * .22]];
   };
-  const kit = { MAT, bag, B, put, cyl, beam, col, car, bus, jersey, crate, rub, uvBox, flush, hut, addMat(k, m) { MAT[k] = m; bag[k] = []; } };
+  const kit = { MAT, bag, B, put, cyl, beam, col, car, bus, jersey, crate, rub, uvBox, flush, hut, addMat(k, m) { if ((m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) && m.map && !m.bumpMap && !/glass|metal|neon/.test(k)) { m.bumpMap = m.map; m.bumpScale = /^f_/.test(k) ? 2.2 : 1.4; } MAT[k] = m; bag[k] = []; } };
   return { kit, T, MAT, meshes, signs, red, jam, led, sh, shBox, key, lamp, halo };
 }
 

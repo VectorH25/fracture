@@ -37,15 +37,25 @@ function resize() { const w = innerWidth, h = innerHeight; ren.setPixelRatio(pr)
 const QS = [{ pr: .75, sh: 1024, fx: .6, refl: .25 }, { pr: touch ? 1 : 1.25, sh: 2048, fx: .85, refl: .5 }, { pr: 1.5, sh: 2048, fx: 1, refl: .5 }];
 let Q = touch ? 0 : 1; try { const v = +localStorage.getItem('fracture-q'); if (localStorage.getItem('fracture-q') !== null && v >= 0 && v <= 2) Q = v; } catch (e) {}
 let post = null;
+// rayons de soleil : diffusion radiale depuis la position du soleil à l'écran, sur les zones claires du ciel
+const RAYS = { uniforms: { tDiffuse: { value: null }, sp: { value: new THREE.Vector2(.5, .8) }, k: { value: 0 }, col: { value: new THREE.Vector3(1, .92, .78) } },
+  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 sp;uniform float k;uniform vec3 col;varying vec2 vUv;
+  void main(){vec4 c=texture2D(tDiffuse,vUv);if(k<=0.){gl_FragColor=c;return;}vec2 d=(sp-vUv)/40.;vec2 u=vUv;float a=0.,w=1.;
+  float j=fract(sin(dot(vUv,vec2(12.9898,78.233)))*43758.5453);u+=d*j;
+  for(int i=0;i<40;i++){u+=d;vec3 s=texture2D(tDiffuse,clamp(u,0.,1.)).rgb;float l=max(dot(s,vec3(.3,.59,.11))-1.05,0.);a+=min(l,4.)*w;w*=.955;}
+  float f=1.-smoothstep(.2,1.1,length((vUv-sp)*vec2(1.6,1.)));gl_FragColor=vec4(c.rgb+col*a*k*.022*f,c.a);}` };
 const GRADE = { uniforms: { tDiffuse: { value: null }, vig: { value: .32 }, sat: { value: 1.08 }, con: { value: 1.07 }, tint: { value: new THREE.Vector3(1.02, 1, .965) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: 'uniform sampler2D tDiffuse; uniform float vig, sat, con; uniform vec3 tint; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 x = c.rgb; float l = dot(x, vec3(.2126, .7152, .0722)); x = mix(vec3(l), x, sat); x = (x - .5) * con + .5; x *= tint; x *= 1. - vig * smoothstep(.35, .85, distance(vUv, vec2(.5))); gl_FragColor = vec4(clamp(x, 0., 1.), c.a); }' };
 function buildPost() {
   if (post) { post.passes.forEach(p => p.dispose?.()); post.dispose(); post = null; } if (Q === 0) return;
-  const w = innerWidth, h = innerHeight; post = new EffectComposer(ren); post.setPixelRatio(pr); post.setSize(w, h); post.addPass(new RenderPass(scene, cam));
+  const w = innerWidth, h = innerHeight; post = new EffectComposer(ren); post.setPixelRatio(pr); post.setSize(w, h); post.addPass(new RenderPass(scene, cam)); post.rays = new ShaderPass(RAYS); post.addPass(post.rays);
   if (Q === 2) { const ao = new GTAOPass(scene, cam, w, h); ao.updateGtaoMaterial({ radius: .55, distanceExponent: 1.4, thickness: 1.2, scale: 1, samples: 12 }); ao.blendIntensity = .85; post.addPass(ao); post.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), .32, .45, .9)); }
   post.addPass(new OutputPass()); post.addPass(new ShaderPass(GRADE)); post.addPass(new SMAAPass(w * pr, h * pr));
 }
+let DUST = null; function poussiere() { if (!DUST) { const n = 900, P = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) P[i] = (Math.random() - .5) * 24; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); DUST = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff1d6, size: .028, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending, fog: true })); DUST.frustumCulled = false; scene.add(DUST); }
+  DUST.visible = Q > 0; const a = DUST.geometry.attributes.position, t = performance.now() * .001, c = cam.position; for (let i = 0; i < a.count; i++) { let x = a.getX(i) + Math.sin(t * .3 + i) * .002, y = a.getY(i) - .0015 + Math.sin(t * .7 + i * 1.3) * .0012, z = a.getZ(i) + Math.cos(t * .23 + i) * .002; x = c.x + ((x - c.x + 12) % 24 + 24) % 24 - 12; y = c.y + ((y - c.y + 6) % 12 + 12) % 12 - 6; z = c.z + ((z - c.z + 12) % 24 + 24) % 24 - 12; a.setXYZ(i, x, y, z); } a.needsUpdate = true; }
 function setQuality(q) { Q = q; try { localStorage.setItem('fracture-q', q); } catch (e) {} prMax = Math.min(devicePixelRatio || 1, QS[q].pr); pr = Math.min(pr, prMax) || prMax; pr = prMax; fx.q = QS[q].fx; sun.shadow.mapSize.set(QS[q].sh, QS[q].sh); sun.shadow.map?.dispose(); sun.shadow.map = null; buildPost(); resize(); document.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', +b.dataset.q === q)); }
 addEventListener('resize', resize); resize();
 
@@ -690,7 +700,7 @@ function overlay(dt) { if (touch) tactile(); OPS.overlay();
 let prev = performance.now(), slow = 0, fast = 0, fr = 0, moy = 16;
 function draw() {
   sun.target.position.set(Math.round((cam.position.x - Math.sin(cam.rotation.y) * 14) / 2) * 2, 0, Math.round((cam.position.z - Math.cos(cam.rotation.y) * 14) / 2) * 2); sun.position.copy(sun.target.position).addScaledVector(SUN, 80); sky.dome.position.set(cam.position.x, 0, cam.position.z); W.red.intensity = (Math.sin(time * 31) > .96 || Math.sin(time * 1.7) > .995) ? 12 : 60; W.signs.forEach((m, i) => m.color.setScalar(W.red.intensity > 20 || i ? 2.4 : .5));
-  ren.shadowMap.autoUpdate = true; ground.render(cam, time); ren.setRenderTarget(null); ren.clear(); if (post) post.render(); else ren.render(scene, cam); if (mode !== 'menu' && !G?.car && !(byId[G.w].scope && vm.aim > .86)) { ren.clearDepth(); ren.shadowMap.autoUpdate = false; ren.render(vm.scene, vm.cam); }
+  ren.shadowMap.autoUpdate = true; ground.render(cam, time); ren.setRenderTarget(null); ren.clear(); if (post) { const R = post.rays.uniforms, sv = SUN.clone().multiplyScalar(500).add(cam.position).project(cam), fw = cam.getWorldDirection(new THREE.Vector3()).dot(SUN); R.sp.value.set(sv.x * .5 + .5, sv.y * .5 + .5); R.k.value = Q > 0 && fw > .05 ? Math.min(1, fw * 1.6) * (G?.night ? 0 : 1) : 0; poussiere(); post.render(); } else ren.render(scene, cam); if (mode !== 'menu' && !G?.car && !(byId[G.w].scope && vm.aim > .86)) { ren.clearDepth(); ren.shadowMap.autoUpdate = false; ren.render(vm.scene, vm.cam); }
 }
 const dot = new THREE.Mesh(new THREE.SphereGeometry(.025, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a10 })); dot.material.color.multiplyScalar(3); dot.visible = false; scene.add(dot);
 function laser() { dot.visible = !G.car && atts(G.w).has('las') && vm.aim < .5 && !G.rel; if (!dot.visible) return; cam.getWorldPosition(o); d.set(0, 0, -1).applyQuaternion(cam.quaternion); let t = ray(o.x, o.y, o.z, d.x, d.y, d.z, 60).t; for (const f of foes) if (!f.dead) { const h = f.hit(o, d, t); if (h) t = h.t; } dot.position.copy(o).addScaledVector(d, t - .03); dot.scale.setScalar(.6 + t * .04); }
