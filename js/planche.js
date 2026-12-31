@@ -21,8 +21,10 @@ export async function planche() {
   const sv = $('sv'); if (![...sv.options].some(o => o.value === carte)) { console.error('[planche] carte inconnue', carte); return; }
   sv.value = carte; $('svgo').click();
   for (let i = 0; i < 400 && !(F.mode === 'play' && !$('chg')?.offsetParent); i++) await att(250);
+  const G = F.G, ren = F.ren, cam = F.cam, scene = F.scene; G.hp = 1e9;
+  const ecarte = () => { for (const f of F.foes) if (Math.abs(f.p.x) < 600) f.p.x += 900; for (const a of F.allies || []) { if (Math.abs(a.p.x) < 600) a.p.x += 900; a.o.visible = false; if (a.gun) a.gun.visible = false; } };
+  ecarte(); await att(1800); ecarte(); // l'arme finit de se lever dans la vraie boucle, puis on fige
   window.__planche = 1; // la boucle du jeu se tait : le test pilote seul simulation et rendu
-  const G = F.G, ren = F.ren, cam = F.cam, scene = F.scene; G.hp = 1e9; for (const f of F.foes) f.p.x += 900;
   F.avance(.05);
 
   // direction la plus dégagée depuis le point de départ, pour voir la place et l'explosion
@@ -33,7 +35,7 @@ export async function planche() {
   const sol = new THREE.Mesh(new THREE.PlaneGeometry(5, 5).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8c877f, roughness: .92, metalness: 0 }));
   sol.position.set(G.p.x - Math.sin(by) * 3.4, (G.p.y || 0) + .012, G.p.z - Math.cos(by) * 3.4); sol.rotation.y = by; sol.receiveShadow = true; scene.add(sol);
 
-  ren.compile(scene, cam); for (let i = 0; i < 3; i++) { F.avance(.016); F.draw(); } await att(50);
+  ren.compile(scene, cam); for (let i = 0; i < 50; i++) { F.avance(.05); ecarte(); } /* 2,5 s simulées : l'arme a fini de se lever */ for (let i = 0; i < 3; i++) { F.avance(.016); F.draw(); } await att(50);
 
   const W = 640, H = 360, sheet = document.createElement('canvas'); sheet.width = W * 3; sheet.height = H * 2; const sc = sheet.getContext('2d'); sc.fillStyle = '#20242a'; sc.fillRect(0, 0, sheet.width, sheet.height);
   const prend = async (label, k) => { // rendu synchrone puis copie, refait si l'image est noire ou vide
@@ -45,9 +47,9 @@ export async function planche() {
     console.error('[planche] échec définitif', label);
   };
 
-  await prend('Vue d’ensemble', 0);
+  ecarte(); await prend('Vue d’ensemble', 0);
   F.fx.boom(bx, 0, bz, 2.4); F.ruine?.(bx, 0, bz, 2.4, 0);
-  let t = 0; const avance = async T => { while (t < T - 1e-6) { const d = Math.min(.05, T - t); F.avance(d); t += d; } };
+  let t = 0; const avance = async T => { while (t < T - 1e-6) { const d = Math.min(.05, T - t); F.avance(d); ecarte(); t += d; } };
   for (const [T, k] of [[.1, 1], [.5, 2], [1.5, 3], [4, 4], [8, 5]]) { await avance(T); await prend('Roquette ' + String(T).replace('.', ',') + ' s', k); }
   scene.remove(sol);
 
