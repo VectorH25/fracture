@@ -88,8 +88,11 @@ export function buildTown(scene, K, city = 'pontarlier') {
       for (const sx of [-1, 1]) { q.b('plain', .08, 1, .08, u + sx * (bw / 2 - .04), y + .1, .93, BOIS2); q.b('plain', .14, .5, .14, u + sx * (bw / 2 - .25), y - .5, .12, BOIS2); } }
   }
   function house(x0, x1, z0, z1, faces, fl, tint, o = {}) {
-    const gk = GLBT.find(t => t.city === city && Math.abs(t.x0 - x0) < .01 && Math.abs(t.z0 - z0) < .01 && Math.abs(t.x1 - x1) < .01 && Math.abs(t.z1 - z1) < .01); if (gk) { K.mute = 1; GLBS.push({ k: gk.k, x0, x1, z0, z1, h: 3.9 + fl * 3.05, face: faces[0] }); } // bâtiment remplacé par un modèle 3D : on garde collisions, toit praticable et tirages aléatoires, on retire seulement le visuel
     const G = 3.9, F = 3.05, h = G + fl * F, main = faces[0], az = main === 'e' || main === 'w', stone = city === 'pontarlier' ? C(0xd6b978, .97) : C(0xcdbb95, .95), ent = o.enter ?? (fl >= 1 && x1 - x0 >= 8 && z1 - z0 >= 8 && rnd() < .16);
+    { // bâtiment remplacé par un vrai modèle 3D : on garde collisions, toit praticable et tirages aléatoires, on retire seulement le visuel (jamais les bâtiments visitables)
+      let gk = GLBT.find(t => t.city === city && Math.abs(t.x0 - x0) < .01 && Math.abs(t.z0 - z0) < .01 && Math.abs(t.x1 - x1) < .01 && Math.abs(t.z1 - z1) < .01)?.k;
+      if (!gk && city === 'pontarlier' && !ent && !o.blind && ((x0 === -23 && x1 === -9) || (x0 === 8.2 && x1 === 23)) && (fl === 2 || fl === 3)) gk = fl === 3 ? 'pA' : (Math.round(z0) % 2 ? 'pB' : 'pC');
+      if (gk && !ent) { K.mute = 1; GLBS.push({ k: gk, x0, x1, z0, z1, h: 3.9 + fl * 3.05, face: faces[0], tint }); } }
     if (ent) shell(x0, x1, z0, z1, fl, G, F, h, main, tint, o); else B(o.ash ? 'ash' : 'plas', x1 - x0, h, z1 - z0, (x0 + x1) / 2, 0, (z0 + z1) / 2, { c: tint, hit: 1, s: 4 });
     const rc = [0x7a3426, 0x6b3a2c, 0x5e4038, 0x84402c][rnd(4) | 0], rise = Math.min(5.2, (az ? x1 - x0 : z1 - z0) * .36); if (o.flat) B('slab', x1 - x0 + .3, .55, z1 - z0 + .3, (x0 + x1) / 2, h, (z0 + z1) / 2, { c: C(tint, .82) }); else roof(x0, x1, z0, z1, h, rise, rc, az);
     for (const f of faces) {

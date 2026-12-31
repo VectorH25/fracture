@@ -1,11 +1,18 @@
 // Chargeur de bâtiments en vrais modèles 3D (.glb, emballés en modules base64 : un .glb nu se télécharge au lieu de s'afficher).
-// Le modèle est mis à l'échelle et aligné sur l'emprise du bâtiment existant ; les boîtes de collision, le toit praticable
-// et le grappin restent ceux du plan, invisibles. Garde-fous PBR : pierre, enduit, tuiles mates, aucun effet miroir.
+// Chaque modèle est mis à l'échelle et aligné sur l'emprise du bâtiment existant ; les boîtes de collision, le toit praticable
+// et le grappin restent ceux du plan, invisibles. Un même type d'immeuble posé plusieurs fois est dessiné en instances
+// (un appel de dessin par matière et par type, quel que soit le nombre d'immeubles), teinté par immeuble.
+// Garde-fous PBR : pierre, enduit, tuiles mates, aucun effet miroir.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// dimensions nominales de chaque modèle (mètres) : largeur le long de la façade, profondeur, hauteur de corniche
-const MODELES = { pont1: { src: './d_b_pont1.js', w: 22.8, d: 11.4, h: 13.05 } };
+// dimensions nominales (mètres) : largeur le long de la façade, profondeur, hauteur de corniche ; scene = n° de scène dans le fichier
+const MODELES = {
+  pont1: { src: './d_b_pont1.js', scene: 0, w: 22.8, d: 11.4, h: 13.05 },
+  pA: { src: './d_b_pABC.js', scene: 0, w: 10, d: 14.4, h: 13.05 },   // immeuble 3 étages, arcade de boutique, petit balcon
+  pB: { src: './d_b_pABC.js', scene: 1, w: 10, d: 14.4, h: 10 },      // maison à lucarnes, vitrine droite
+  pC: { src: './d_b_pABC.js', scene: 2, w: 10, d: 14.4, h: 10 },      // immeuble à galerie couverte
+};
 const cache = {};
 
 function gardeFous(m) {
@@ -18,24 +25,38 @@ function gardeFous(m) {
   m.needsUpdate = true;
 }
 
-function charge(k) {
-  return cache[k] ||= import(MODELES[k].src).then(mod => new Promise((ok, ko) => {
+function charge(src) {
+  return cache[src] ||= import(src).then(mod => new Promise((ok, ko) => {
     const t = atob(mod.default), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i);
-    new GLTFLoader().parse(a.buffer, '', gl => { gl.scene.traverse(o => { if (o.isMesh) { for (const m of [].concat(o.material)) gardeFous(m); o.castShadow = o.receiveShadow = true; } }); ok(gl.scene); }, ko);
+    new GLTFLoader().parse(a.buffer, '', gl => { const vus = new Set(); for (const sc of gl.scenes) sc.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!vus.has(m)) { vus.add(m); gardeFous(m); } }); ok(gl.scenes); }, ko);
   }));
 }
 
-// place les modèles d'une ville dans son groupe ; e = { k, x0, x1, z0, z1, h, face }
+// matrice de pose d'un immeuble : échelle sur l'emprise et la corniche, façade principale (+Z du modèle) côté rue
+function pose(e, M) {
+  const along = e.face === 'e' || e.face === 'w', L = along ? e.z1 - e.z0 : e.x1 - e.x0, P = along ? e.x1 - e.x0 : e.z1 - e.z0;
+  const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[e.face] ?? 0);
+  return new THREE.Matrix4().compose(new THREE.Vector3((e.x0 + e.x1) / 2, 0, (e.z0 + e.z1) / 2), q, new THREE.Vector3(L / M.w, e.h / M.h, P / M.d));
+}
+
+// teinte d'enduit propre à chaque immeuble, tirée de la couleur prévue par le plan (douce : la texture est déjà rosée)
+function teinte(t) { if (t == null) return new THREE.Color(1, 1, 1); const c = new THREE.Color(t), m = Math.max(c.r, c.g, c.b) || 1; return c.multiplyScalar(1 / m).lerp(new THREE.Color(1, 1, 1), .35); }
+
+// place les modèles d'une ville dans son groupe ; liste = [{ k, x0, x1, z0, z1, h, face, tint }]
 export async function poseModeles(group, liste) {
-  for (const e of liste) {
-    const M = MODELES[e.k]; if (!M) continue;
+  const parType = {}; for (const e of liste) if (MODELES[e.k]) (parType[e.k] ||= []).push(e);
+  for (const [k, L] of Object.entries(parType)) {
+    const M = MODELES[k];
     try {
-      const src = await charge(e.k), o = src.clone(true);
-      const along = e.face === 'e' || e.face === 'w', L = along ? e.z1 - e.z0 : e.x1 - e.x0, P = along ? e.x1 - e.x0 : e.z1 - e.z0;
-      o.scale.set(L / M.w, e.h / M.h, P / M.d);                                   // ajusté exactement à l'emprise et à la corniche du plan
-      o.rotation.y = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[e.face] ?? 0; // façade principale (+Z du modèle) côté rue
-      o.position.set((e.x0 + e.x1) / 2, 0, (e.z0 + e.z1) / 2);
-      o.userData.glb = e.k; group.add(o);
-    } catch (err) { console.error('[kitglb] modèle', e.k, err); }
+      const sc = (await charge(M.src))[M.scene]; sc.updateMatrixWorld(true);
+      const mats = L.map(e => pose(e, M)), tm = new THREE.Matrix4();
+      sc.traverse(o => {
+        if (!o.isMesh) return;
+        const im = new THREE.InstancedMesh(o.geometry, o.material, L.length), teint = /enduit/i.test(o.material.name || '');
+        L.forEach((e, i) => { im.setMatrixAt(i, tm.multiplyMatrices(mats[i], o.matrixWorld)); if (teint) im.setColorAt(i, teinte(e.tint)); });
+        im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); im.userData.glb = k; group.add(im);
+      });
+    } catch (err) { console.error('[kitglb] modèle', k, err); }
   }
 }
