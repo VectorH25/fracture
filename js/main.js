@@ -549,11 +549,19 @@ function carDie(v) {
   if (G.car === v) { exitCar(true); G.hp -= 35; G.last = time; say('Vega', 'Beacon, ton véhicule a sauté ! Tu es touché ?'); if (G.hp <= 0) { G.hp = 0; finish(false); } }
 }
 function enterCar() { if (G.car || DONE.has(G.stage)) return; const v = vehs.find(v => !v.dead && v.type !== 'foe' && Math.hypot(v.p.x - G.p.x, v.p.z - G.p.z) < v.t.L / 2 + 1.6); if (!v) return; G.car = v; G.cyaw = v.yaw - Math.PI / 2; G.cpit = -.18; G.camd = 0; G.rel = 0; inp.aim = false; G.vx = G.vz = 0; sfx.swap(); once('car' + v.type, 'Rook', v.t.turret ? 'Tourelle prête : clic gauche pour tirer, F pour descendre.' : 'Fonce, Beacon. On te suit à pied.'); hud(); }
-function exitCar(force) {
+function exitCar(force) { if (G.av) { G.av.o.visible = false; G.av.ride = null; }
   const v = G.car; if (!v) return; const f = v.fwd, sx = -f.z, sz = f.x; let ok = false; if (v.t.boat) { for (let r = 2; r < 9 && !ok; r += .5) for (let a = 0; a < 6.28 && !ok; a += .4) { const x = v.p.x + Math.cos(a) * r, z = v.p.z + Math.sin(a) * r; if (!wet(x, z) && free(x, z)) { G.p.x = x; G.p.z = z; ok = true; } } if (ok) { G.p.y = 0; G.yaw = G.cyaw; G.pit = 0; G.car = null; engine(0, 0); v.sp = 0; vm.set(G.w); vm.setAtt(G.w, atts(G.w)); hud(); return; } } for (const s of [1, -1]) { const x = v.p.x + sx * s * (v.t.W / 2 + 1), z = v.p.z + sz * s * (v.t.W / 2 + 1); if (free(x, z)) { G.p.x = x; G.p.z = z; ok = true; break; } } if (!ok) { G.p.x = v.p.x - f.x * (v.t.L / 2 + 1.2); G.p.z = v.p.z - f.z * (v.t.L / 2 + 1.2); }
   G.p.y = v.p.y; G.yaw = G.cyaw; G.pit = 0; G.car = null; engine(0, 0); if (!force) v.sp *= .25; vm.set(G.w); vm.setAtt(G.w, atts(G.w)); hud();
 }
 const TUR = { dmg: 40, rg: 90 };
+function pilote(v, dt) { // le joueur visible sur les deux-roues et les quads, vu à la troisième personne
+  const open = v.type === 'moto' || v.type === 'quad'; if (!open) { if (G.av) G.av.o.visible = false; return; }
+  if (!G.av) { G.av = new Soldier(scene, 'ally', v.p.x, v.p.z, 'Moi'); G.av.see = 0; }
+  const a = G.av, f = v.fwd, rt = V(-f.z, 0, f.x), m = v.type === 'moto', y0 = v.p.y || 0, P = (fw, up, sd) => V(v.p.x + f.x * fw + rt.x * sd, y0 + up, v.p.z + f.z * fw + rt.z * sd);
+  a.o.visible = true; a.p.x = v.p.x; a.p.z = v.p.z; a.p.y = y0; a.yaw = a.face = v.yaw + Math.PI / 2; a.v = a.sv = 0; a.dead = a.down = 0; a.crouch = a.wantC = 0;
+  const steer = THREE.MathUtils.clamp((v.steer || 0), -1, 1), sw = (m ? .32 : .4);
+  a.ride = { hip: P(m ? -.28 : -.25, m ? .98 : 1.02, 0), pegs: [P(m ? .05 : .05, m ? .42 : .48, m ? -.2 : -.3), P(m ? .05 : .05, m ? .42 : .48, m ? .2 : .3)], bars: [P((m ? .5 : .52) + steer * .05, m ? 1.12 : 1.1, -sw), P((m ? .5 : .52) - steer * .05, m ? 1.12 : 1.1, sw)], lean: Math.min(.25, Math.abs(v.sp || 0) * .012), roll: m ? -steer * .15 : 0 };
+  a.pose(dt); }
 function drive(dt) { // conduite, caméra à la troisième personne, tourelle
   const v = G.car, k = inp.k, c = x => k[x] ? 1 : 0, th = c('KeyW') + c('ArrowUp') - c('KeyS') - c('ArrowDown') - Math.round(inp.jz), st = c('KeyD') + c('ArrowRight') - c('KeyA') - c('ArrowLeft') + inp.jx;
   v.drive(dt, Math.sign(th), clamp(st, -1, 1), k.Space); G.p.x = v.p.x; G.p.z = v.p.z; G.p.y = v.p.y; const f = v.fwd; G.vx = f.x * v.sp; G.vz = f.z * v.sp; engine(1, v.sp);
@@ -562,7 +570,7 @@ function drive(dt) { // conduite, caméra à la troisième personne, tourelle
   G.cyaw -= inp.mx * .0024 * (touch ? 2 : 1); G.cpit = clamp(G.cpit - inp.my * .0024 * (touch ? 2 : 1), -.75, .42); inp.mx = inp.my = 0;
   const dist = v.t.cam, ty = v.p.y + 2.4, back = V(Math.sin(G.cyaw) * Math.cos(G.cpit), -Math.sin(G.cpit), Math.cos(G.cyaw) * Math.cos(G.cpit)); v.hide(); const hit = ray(v.p.x, ty, v.p.z, back.x, back.y, back.z, dist); v.sync();
   const L = Math.max(2.4, hit.t - .35); G.camd = G.camd ? G.camd + (L - G.camd) * Math.min(1, dt * (L < G.camd ? 20 : 3)) : L;
-  G.shake = Math.max(0, (G.shake || 0) - dt * .8); const sh = G.shake * .05; cam.position.set(v.p.x + back.x * G.camd, ty + back.y * G.camd + .5, v.p.z + back.z * G.camd); cam.rotation.set(G.cpit + rr(-sh, sh), G.cyaw + rr(-sh, sh), 0); cam.fov = (innerWidth < innerHeight ? 80 : 68) + Math.min(10, Math.abs(v.sp) * .35); cam.updateProjectionMatrix();
+  G.shake = Math.max(0, (G.shake || 0) - dt * .8); const sh = G.shake * .05; cam.position.set(v.p.x + back.x * G.camd, ty + back.y * G.camd + .5, v.p.z + back.z * G.camd); cam.rotation.set(G.cpit + rr(-sh, sh), G.cyaw + rr(-sh, sh), 0); pilote(v, dt); cam.fov = (innerWidth < innerHeight ? 80 : 68) + Math.min(10, Math.abs(v.sp) * .35); cam.updateProjectionMatrix();
   if (v.tur) { v.aim(G.cyaw + Math.PI / 2, G.cpit + .1, dt); v.cd -= dt; v.heat = Math.max(0, v.heat - dt * .22); if (v.heat > .98) v.lock = 1; if (v.heat < .35) v.lock = 0; if (inp.fire && v.cd <= 0 && !v.lock && !DONE.has(G.stage)) turret(v); }
   else { v.cd = (v.cd || 0) - dt; v.heat = Math.max(0, (v.heat || 0) - dt * .25); if (v.heat > .98) v.lock = 1; if (v.heat < .35) v.lock = 0; if (inp.fire && v.cd <= 0 && !v.lock && !DONE.has(G.stage)) carGun(v); }
 }
@@ -728,7 +736,7 @@ function player(dt) {
   for (const [u, m] of CORDES) if (u.dead && m.visible) { m.visible = false; u.zip = null; }
   const k = inp.k, p = G.p, code = c => k[c] ? 1 : 0; let f = code('KeyW') + code('ArrowUp') - code('KeyS') - code('ArrowDown') - inp.jz, r = code('KeyD') + code('ArrowRight') - code('KeyA') - code('ArrowLeft') + inp.jx; const L = Math.hypot(f, r); if (L > 1) { f /= L; r /= L; }
   if (PVP.on && PVP.out > 0) { G.vx = G.vz = 0; inp.mx = inp.my = 0; inp.fire = false; cam.position.y += (p.y + .5 - cam.position.y) * Math.min(1, dt * 4); cam.rotation.z += (.5 - cam.rotation.z) * Math.min(1, dt * 3); return; }
-  if (G.car) { drive(dt); if (time - G.last > 5 && G.hp < 100) G.hp = Math.min(100, G.hp + dt * 11); return; }
+  if (!G.car && G.av?.o.visible) { G.av.o.visible = false; G.av.ride = null; } if (G.car) { drive(dt); if (time - G.last > 5 && G.hp < 100) G.hp = Math.min(100, G.hp + dt * 11); return; }
   const wp = wst(G.w), sens = .0021 * (1 - vm.aim * (1 - wp.fov / 72) * .97) * (touch ? 2.1 : 1); G.yaw -= inp.mx * sens; G.pit = clamp(G.pit - inp.my * sens, -1.45, 1.45);
   const wantC = k.KeyC ? 1 : 0; G.cr += (wantC - G.cr) * (1 - Math.exp(-dt * 12)); const sprint = (k.ShiftLeft || k.ShiftRight || (touch && L > .96)) && f > .3 && !inp.aim && !inp.fire && !wantC && !G.rel, sp = (sprint ? 6.6 : 4.3) * wp.mv * CH().spd * (1 - G.cr * .5) * (1 - vm.aim * .42), s = Math.sin(G.yaw), c = Math.cos(G.yaw), ac = 1 - Math.exp(-dt * (G.air ? 2.5 : 12));
   if (G.mantle) { const m = G.mantle; m.t = Math.min(1, m.t + dt * 2.6); const a = Math.min(1, m.t * 1.6), b = Math.max(0, (m.t - .35) / .65); p.y = m.y0 + (m.y1 - m.y0) * a; p.x = m.x0 + (m.x1 - m.x0) * b; p.z = m.z0 + (m.z1 - m.z0) * b; G.vx = G.vz = G.vy = 0; G.air = false; if (m.t >= 1) G.mantle = null; }

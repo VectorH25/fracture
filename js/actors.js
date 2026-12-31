@@ -78,6 +78,7 @@ export class Soldier {
     }
     if (this.gd) { this.gd = 0; this.o.add(this.gun); }
     this.flinch = Math.max(0, (this.flinch || 0) - dt * 4); if (this.flinch) { spin(B.Spine1, Q.setFromAxisAngle(RT, this.flinch * .35)); spin(B.Head, Q.setFromAxisAngle(RT, this.flinch * .25)); }
+    if (this.ride) { this.chevauche(B, F, RT, UP, Q); this.o.updateMatrixWorld(true); return; }
     if (this.climbPh != null) { this.grimpe(B, F, RT, UP); this.o.updateMatrixWorld(true); return; } else if (!this.unarmed) this.gun.visible = true;
     if (this.unarmed) { this.gun.visible = false; if (this.crouch > .5) { spin(B.Head, Q.setFromAxisAngle(RT, .35)); } this.o.updateMatrixWorld(true); return; }
     // buste tourné et penché dans l'axe du tir
@@ -88,6 +89,11 @@ export class Soldier {
     ik(B.RightArm, B.RightForeArm, B.RightHand, hr, UP.clone().multiplyScalar(-1).addScaledVector(RT, .55)); ik(B.LeftArm, B.LeftForeArm, B.LeftHand, hl, UP.clone().multiplyScalar(-1).addScaledVector(RT, -.35)); point(B.RightHand, B.RightHandMiddle1, gz.clone().multiplyScalar(.75).addScaledVector(gy, .28).addScaledVector(gx, .25).normalize()); point(B.LeftHand, B.LeftHandMiddle1, gz.clone().multiplyScalar(.8).addScaledVector(gy, .35).addScaledVector(gx, -.45).normalize());
   }
   grimpe(B, F, RT, UP) { this.gun.visible = false; const t = this.climbPh || 0, h = wpos(B.Head, V()); for (const [a, b, c, sd] of [[B.LeftArm, B.LeftForeArm, B.LeftHand, 1], [B.RightArm, B.RightForeArm, B.RightHand, -1]]) { const up = .3 + .22 * Math.sin(t + (sd > 0 ? 0 : Math.PI)); ik(a, b, c, h.clone().addScaledVector(UP, up).addScaledVector(F, .32).addScaledVector(RT, sd * .2), F.clone().multiplyScalar(-1)); } }
+  chevauche(B, F, RT, UP, Q) { // assis sur un quad ou une moto : bassin sur la selle, pieds sur les repose-pieds, mains au guidon
+    const r = this.ride; this.gun.visible = false; B.Hips.position.copy(B.Hips.parent.worldToLocal(r.hip.clone())); B.Hips.updateWorldMatrix(false, true);
+    spin(B.Spine, Q.setFromAxisAngle(RT, -.22 - (r.lean || 0))); spin(B.Spine1, Q.setFromAxisAngle(F, r.roll || 0)); spin(B.Head, Q.setFromAxisAngle(RT, .25));
+    ik(B.LeftUpLeg, B.LeftLeg, B.LeftFoot, r.pegs[0], F.clone().addScaledVector(RT, -.4)); ik(B.RightUpLeg, B.RightLeg, B.RightFoot, r.pegs[1], F.clone().addScaledVector(RT, .4));
+    ik(B.LeftArm, B.LeftForeArm, B.LeftHand, r.bars[0], UP.clone().multiplyScalar(-1).addScaledVector(RT, -.6)); ik(B.RightArm, B.RightForeArm, B.RightHand, r.bars[1], UP.clone().multiplyScalar(-1).addScaledVector(RT, .6)); }
   remove() { this.scene.remove(this.o, this.gun); this.mix.stopAllAction(); this.r.traverse(n => { if (n.isSkinnedMesh) n.skeleton.dispose(); }); }
 }
 export function coverSpot(s, tx, tz, near, far) { // choisit une position de tir, abritée si possible
@@ -127,7 +133,7 @@ export class ViewModel {
       for (const k of ['arme', 'gant_d', 'manche_d']) if (P[k]) q.add(P[k]);
       const L = c.scarL = new THREE.Group(), lq = new THREE.Group(); lq.position.set(...base); L.add(lq); for (const k of ['gant_g', 'manche_g']) if (P[k]) lq.add(P[k]); c.grp.add(L);
       if (P.chargeur) { const mq = new THREE.Group(); mq.position.set(...base); mq.add(P.chargeur); c.mag.geometry = new THREE.BufferGeometry(); c.mag.visible = true; c.mag.add(mq); }
-      c.scar = 1; c.mz = -.83; if (this.cur === c) this.set('fa'); }, () => { }); }).catch(() => { });
+      this.gantsP = P; c.scar = 1; c.mz = -.83; if (this.cur === c) this.set('fa'); }, () => { }); }).catch(() => { });
   }
   drawDial() { const c = this.dial.getContext('2d'), d = new Date(); c.fillStyle = '#0b0d0d'; c.fillRect(0, 0, 128, 128); c.save(); c.translate(64, 64); c.strokeStyle = '#d9dccb'; for (let i = 0; i < 12; i++) { c.lineWidth = i % 3 ? 3 : 6; c.beginPath(); c.moveTo(0, -54); c.lineTo(0, -44); c.stroke(); c.rotate(Math.PI / 6); } const hd = (a, L, w, k) => { c.save(); c.rotate(a); c.lineWidth = w; c.strokeStyle = k; c.beginPath(); c.moveTo(0, 6); c.lineTo(0, -L); c.stroke(); c.restore(); }; hd((d.getHours() % 12 + d.getMinutes() / 60) * Math.PI / 6, 26, 7, '#e9ecd8'); hd(d.getMinutes() * Math.PI / 30, 40, 5, '#e9ecd8'); hd(d.getSeconds() * Math.PI / 30, 44, 2, '#ff4a36'); c.restore(); this.dt.needsUpdate = true; }
   thumb(ren, id, cv) { // photo de profil pour l'armurerie
@@ -149,11 +155,13 @@ export class ViewModel {
     if (c.scar) { this.left.visible = this.right.visible = false; c.scarL.position.set(this.left.position.x - c.lh[0], this.left.position.y - c.lh[1], this.left.position.z - c.lh[2]); } else if (!this.left.visible && !this.thumbing) { this.left.visible = this.right.visible = true; }
     // escalade et grappin : l'arme descend, les deux mains gantées s'agrippent au mur ou tiennent la corde
     const gr = this.grip = (this.grip || 0) + ((s.grip ? 1 : 0) - (this.grip || 0)) * k(10); this.g.position.y -= gr * .5; this.g.rotation.x -= gr * .6;
+    if (gr > .01 && !this.mains && this.gantsP?.gant_d) { const P = this.gantsP; // les vrais gants du fusil, retirés de l'arme, pour s'agripper et tenir la corde
+      this.mains = [['gant_g'], ['gant_d']].map(([gk, mk]) => { const o = new THREE.Group(), inn = new THREE.Group(); const ws = P[gk].getWorldScale(V()).x / Math.max(1e-6, this.scene.getWorldScale?.(V()).x || 1); for (const k of [gk, mk]) if (P[k]) { const c = P[k].clone(); c.matrix.copy(P[k].matrix); inn.add(c); } inn.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(inn.children[0]), ct = bb.getCenter(V()); inn.position.copy(ct).multiplyScalar(-1); o.add(inn); o.userData.ws = ws; this.scene.add(o); return o; }); this.gantsR = 1; }
     if (gr > .01 && !this.mains) { const gant = new THREE.MeshStandardMaterial({ color: 0x4b4336, roughness: .85, envMapIntensity: .5 }), manche = new THREE.MeshStandardMaterial({ color: 0x3c3a2e, roughness: .95, envMapIntensity: .3 });
       this.mains = [-1, 1].map(sd => { const o = new THREE.Group(), add = (g, m, x, y, z, rx = 0) => { const k = new THREE.Mesh(g, m); k.position.set(x, y, z); k.rotation.x = rx; o.add(k); };
         add(new THREE.BoxGeometry(.075, .085, .028), gant, 0, 0, 0); for (let f = 0; f < 4; f++) add(new THREE.CapsuleGeometry(.0105, .048, 3, 6), gant, -.027 + f * .018, .068 + (f === 1 || f === 2 ? .006 : 0), -.012, -.5);
         add(new THREE.CapsuleGeometry(.012, .04, 3, 6), gant, sd * -.045, .015, -.01); add(new THREE.CylinderGeometry(.034, .04, .26, 10), manche, 0, -.17, .03, .12); this.scene.add(o); return o; }); }
-    if (this.mains) this.mains.forEach((o, i) => { o.visible = gr > .03; const sd = i ? 1 : -1, ph = (s.climbPh || 0) + i * Math.PI, up = s.grip === 2 ? (i ? .02 : .16) : Math.sin(ph) * .07; o.position.set(sd * .14, -.09 + up * .8 - (1 - gr) * .35, -.36 + (s.grip === 2 && !i ? -.04 : 0)); o.rotation.set(s.grip === 2 && !i ? .9 : .15 + Math.cos(ph) * .1, 0, sd * -.25); o.scale.setScalar(.62); });
+    if (this.mains) this.mains.forEach((o, i) => { o.visible = gr > .03; const sd = i ? 1 : -1, ph = (s.climbPh || 0) + i * Math.PI, up = s.grip === 2 ? (i ? .02 : .16) : Math.sin(ph) * .07; o.position.set(sd * .14, -.09 + up * .8 - (1 - gr) * .35, -.36 + (s.grip === 2 && !i ? -.04 : 0)); o.rotation.set(s.grip === 2 && !i ? .9 : .15 + Math.cos(ph) * .1, 0, sd * -.25); o.scale.setScalar(this.gantsR ? (o.userData.ws || 1) * .62 : .62); if (this.gantsR) { o.position.y -= .1; o.position.z -= .08; } if (this.gantsR) o.rotation.set(-.35 + (s.grip === 2 && !i ? -.6 : Math.cos(ph) * .1), sd * .25, 0); });
     if (this.ft > 0) { this.ft -= dt; if (this.ft <= 0) { this.fm.visible = false; this.fl.intensity = 0; } } this.sun.position.copy(s.sunCam); this.ret.material.opacity = .35 + .65 * a; if ((this.dq = (this.dq || 0) + dt) > 1) { this.dq = 0; this.drawDial(); }
   }
 }
