@@ -8,7 +8,7 @@ export const FOG = new THREE.Color(0.40, 0.365, 0.325);
 export const boxes = [];           // collisions {x0,x1,y0,y1,z0,z1}
 // chaque carte garde ses collisions, sa grille et ses limites ; useMap active l'une d'elles
 export const map = { id: 'adria', lvl: () => 0 };
-export function useMap(m) { boxes.length = 0; for (const b of m.boxes) boxes.push(b); Object.assign(map, m); [GX, GZ, GW, GH] = m.nav; const n = GW * GH; grid = new Uint8Array(n); G = new Float32Array(n); from = new Int32Array(n); mark = new Int32Array(n); run = 0; bakeNav(); }
+export function useMap(m) { boxes.length = 0; for (const b of m.boxes) boxes.push(b); roofs.length = 0; for (const r of m.roofs || []) roofs.push(r); Object.assign(map, m); [GX, GZ, GW, GH] = m.nav; const n = GW * GH; grid = new Uint8Array(n); G = new Float32Array(n); from = new Int32Array(n); mark = new Int32Array(n); run = 0; bakeNav(); }
 export const P = {                 // points clés de la partie
   start: [0, 57], jammer: [-8.6, -62.5], checkpoint: [-15, -36], key: [-77.2, -45.4],
   car: [3.4, -9], shutter: [-48, -36],
@@ -405,6 +405,15 @@ export async function buildWorld(scene) {
 // ---------- requêtes de collision ----------
 const vis = (o, top) => { for (; o; o = o.parent) { if (!o.visible) return false; if (o === top) return true; } return true; };
 const RC = new THREE.Raycaster(), RO = new THREE.Vector3(), RD = new THREE.Vector3(), RN = new THREE.Vector3();
+// toits à deux pans : on peut y marcher et y accrocher le grappin
+export const roofs = [];
+export function roofY(x, z) { let y = -1; for (const r of roofs) { if (x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1) continue; const d = r.az ? Math.abs(x - r.m) / r.hw : Math.abs(z - r.m) / r.hw, h = r.y + r.rise * (1 - Math.min(1, d)); if (h > y) y = h; } return y; }
+export function surToit(r, x, z) { x = Math.min(r.x1 - .7, Math.max(r.x0 + .7, x)); z = Math.min(r.z1 - .7, Math.max(r.z0 + .7, z)); const d = Math.abs(r.az ? x - r.m : z - r.m) / r.hw; return { x, z, y: r.y + r.rise * (1 - Math.min(1, d)) }; }
+function rayRoof(ox, oy, oz, dx, dy, dz, max) { // marche le long du rayon dans les seuls toits qu'il traverse
+  let best = null; const ex = ox + dx * max, ez = oz + dz * max, lx = Math.min(ox, ex), hx = Math.max(ox, ex), lz = Math.min(oz, ez), hz = Math.max(oz, ez);
+  for (const r of roofs) { if (r.x1 < lx || r.x0 > hx || r.z1 < lz || r.z0 > hz) continue; if (Math.min(oy, oy + dy * max) > r.y + r.rise) continue;
+    for (let t = 0; t < (best ? best.t : max); t += .35) { const x = ox + dx * t, z = oz + dz * t; if (x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1) continue; const d = r.az ? (x - r.m) / r.hw : (z - r.m) / r.hw; if (Math.abs(d) > 1) continue; const h = r.y + r.rise * (1 - Math.abs(d)); if (oy + dy * t <= h) { const sl = r.rise / r.hw, n = r.az ? [Math.sign(d) * sl, 1, 0] : [0, 1, Math.sign(d) * sl], L = Math.hypot(...n); best = { t: Math.max(0, t - .3), nx: n[0] / L, ny: n[1] / L, nz: n[2] / L, r }; break; } } }
+  return best; }
 export function ray(ox, oy, oz, dx, dy, dz, max) { // premier impact du décor
   let best = max, nx = 0, ny = 1, nz = 0, hit = false;
   if (dy < 0) { const t = -oy / dy; if (t < best) { best = t; hit = true; } }
@@ -419,6 +428,7 @@ export function ray(ox, oy, oz, dx, dy, dz, max) { // premier impact du décor
       continue; }
     if (t1 >= t0 && t0 > 0 && t0 < best) { best = t0; hit = true; nx = ny = nz = 0; if (ax === 0) nx = -Math.sign(dx); else if (ax === 1) ny = -Math.sign(dy); else nz = -Math.sign(dz); }
   }
+  if (roofs.length) { const r = rayRoof(ox, oy, oz, dx, dy, dz, best); if (r && r.t < best) return { t: r.t, hit: true, nx: r.nx, ny: r.ny, nz: r.nz, roof: r.r }; }
   return { t: best, hit, nx, ny, nz };
 }
 export function clear(ax, ay, az, bx, by, bz) { const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz) || 1; return ray(ax, ay, az, dx / L, dy / L, dz / L, L).t >= L - .05; }
@@ -432,6 +442,7 @@ export function pushOut(p, r, h) { // cercle contre boîtes ; renvoie la hauteur
     else { const o = [[p.x - b.x0, -1, 0], [b.x1 - p.x, 1, 0], [p.z - b.z0, 0, -1], [b.z1 - p.z, 0, 1]].sort((a, c) => a[0] - c[0])[0]; p.x += o[1] * (o[0] + r); p.z += o[2] * (o[0] + r); }
   }
   for (const b of boxes) if (b.y1 <= p.y + .46 && b.y1 > floor && p.x > b.x0 - r * .6 && p.x < b.x1 + r * .6 && p.z > b.z0 - r * .6 && p.z < b.z1 + r * .6) floor = b.y1;
+  if (roofs.length) { const ry = roofY(p.x, p.z); if (ry > floor && ry <= p.y + .6) floor = ry; }
   return floor;
 }
 
