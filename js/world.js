@@ -442,7 +442,10 @@ export function pushOut(p, r, h) { // cercle contre boîtes ; renvoie la hauteur
     else { const o = [[p.x - b.x0, -1, 0], [b.x1 - p.x, 1, 0], [p.z - b.z0, 0, -1], [b.z1 - p.z, 0, 1]].sort((a, c) => a[0] - c[0])[0]; p.x += o[1] * (o[0] + r); p.z += o[2] * (o[0] + r); }
   }
   for (const b of boxes) if (b.y1 <= p.y + .46 && b.y1 > floor && p.x > b.x0 - r * .6 && p.x < b.x1 + r * .6 && p.z > b.z0 - r * .6 && p.z < b.z1 + r * .6) floor = b.y1;
-  if (roofs.length) { const ry = roofY(p.x, p.z); if (ry > floor && ry <= p.y + .6) floor = ry; }
+  if (roofs.length) { for (const q of roofs) { if (p.x < q.x0 - r || p.x > q.x1 + r || p.z < q.z0 - r || p.z > q.z1 + r || p.y + h < q.y) continue; // pan de toit trop haut devant soi : il fait mur, on ne passe plus au travers
+      const d = Math.abs(q.az ? p.x - q.m : p.z - q.m) / q.hw, hh = q.y + q.rise * (1 - Math.min(1, d)); if (hh <= p.y + .6) continue;
+      const o = [[p.x - (q.x0 - r), -1, 0], [(q.x1 + r) - p.x, 1, 0], [p.z - (q.z0 - r), 0, -1], [(q.z1 + r) - p.z, 0, 1]].sort((a, c) => a[0] - c[0])[0]; p.x += o[1] * o[0]; p.z += o[2] * o[0]; }
+    const ry = roofY(p.x, p.z); if (ry > floor && ry <= p.y + .6) floor = ry; }
   return floor;
 }
 

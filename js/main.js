@@ -62,7 +62,7 @@ const GRADE = { uniforms: { tDiffuse: { value: null }, vig: { value: .32 }, sat:
 function buildPost() {
   if (post) { post.passes.forEach(p => p.dispose?.()); post.dispose(); post = null; } if (Q === 0) return;
   const w = innerWidth, h = innerHeight; post = new EffectComposer(ren); post.setPixelRatio(pr); post.setSize(w, h); post.addPass(new RenderPass(scene, cam));
-  if (QS[Q].bl) { const bw = Q === 2 ? 1 : .5, b = post.bloom = new UnrealBloomPass(new THREE.Vector2(w * bw, h * bw), .22, .35, 1.0), f = b.materialHighPassFilter; // bloom sélectif : seuls les effets additifs (alpha > 1) brillent, jamais les murs, le sol ni le ciel ; valeurs invalides écartées
+  if (QS[Q].bl) { const bw = Q === 2 ? 1 : .5, b = post.bloom = new UnrealBloomPass(new THREE.Vector2(w * bw, h * bw), .2, .35, 1.1), f = b.materialHighPassFilter; // bloom sélectif : seuls les effets additifs (alpha > 1) brillent, jamais les murs, le sol ni le ciel ; valeurs invalides écartées
     f.fragmentShader = 'uniform sampler2D tDiffuse; uniform float luminosityThreshold; varying vec2 vUv; void main(){ vec4 t = texture2D(tDiffuse, vUv); if (any(isnan(t)) || any(isinf(t))) { gl_FragColor = vec4(0.); return; } float m = clamp((t.a - luminosityThreshold) * 2.5, 0., 1.); gl_FragColor = vec4(min(t.rgb, vec3(12.)) * m, 1.); }'; f.needsUpdate = true; post.addPass(b); }
   post.rays = new ShaderPass(RAYS); post.addPass(post.rays); post.flou = new ShaderPass(FLOU); post.addPass(post.flou);
   if (Q === 2) { const ao = new GTAOPass(scene, cam, w, h); ao.updateGtaoMaterial({ radius: .55, distanceExponent: 1.4, thickness: 1.2, scale: 1, samples: 12 }); ao.blendIntensity = .85; post.addPass(ao); }
