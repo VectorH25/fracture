@@ -210,6 +210,13 @@ export async function buildWorld(scene) {
         fb('stone', L + .3, .22, .34, 0, G + k * F - .12, .15, new THREE.Color(tint).multiplyScalar(.8));
         for (let i = 0; i < n; i++) { const u = -L / 2 + .6 + bw * (i + .5); fb('stone', bw * .5, .1, .3, u, G + k * F + .36, .13, tint); if (k < floors - 1 || 1) fb('stone', bw * .56, .1, .34, u, G + k * F + F * .865, .15, tint); if (rnd() < .13) { fb('metal', .8, .55, .4, u + .2, G + k * F + .45, .28, 0x8f8d86); } }
       }
+      { // habillage adriatique (visuel seulement, aucune collision, tirage isolé : ne décale pas la suite aléatoire de la ville) : volets, balcon filant en ferronnerie, stores de boutique
+        let sd = (Math.abs(Math.round(x0 * 7.3 + z0 * 13.1 + (f.charCodeAt(0) * 31))) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+        const VOL = [0x3f5a3c, 0x4a5f52, 0x6a4a34, 0x57636b][hr() * 4 | 0], volets = hr() < .55;
+        for (let k = 0; k < Math.min(3, floors); k++) for (let i = 0; i < n; i++) { if (!volets) break; const u = -L / 2 + .6 + bw * (i + .5); for (const sx of [-1, 1]) fb('plain', bw * .17, F * .56, .05, u + sx * bw * .36, G + k * F + .48, .07, VOL); }
+        if (floors >= 3 && hr() < .6) for (const k of [1, floors - 1]) { fb('metal', L - .6, .1, .7, 0, G + k * F + .3, .38, 0x6b6a66); fb('metal', L - .6, .05, .04, 0, G + k * F + 1.3, .72, 0x1e1e1e); for (let u = -L / 2 + .5; u <= L / 2 - .5; u += .9) fb('metal', .035, .95, .035, u, G + k * F + .38, .72, 0x1e1e1e); }
+        for (let i = 0; i < Math.max(1, Math.round(L / 4)); i++) if (i % 3 !== 1 && hr() < .4) { const mw2 = L / Math.max(1, Math.round(L / 4)), u = -L / 2 + mw2 * (i + .5), ac = [0x7a2a22, 0x2f4a36, 0xb08a4a, 0x3a4a5a][hr() * 4 | 0]; fb('plain', mw2 * .62, .07, 1.2, u, 3.05, .6, ac); fb('plain', mw2 * .62, .32, .04, u, 2.75, 1.2, ac); }
+      }
       // pilastres, soubassement et portes
       for (const u of [-L / 2 + .3, L / 2 - .3]) for (let y = 0; y < H - .5; y += .62) fb('stone', .75, .54, .22, u, y, .1, new THREE.Color(tint).multiplyScalar(.92));
       const m = Math.max(1, Math.round(L / 4)), mw = L / m;
