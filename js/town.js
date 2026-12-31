@@ -551,6 +551,17 @@ export function buildTown(scene, K, city = 'pontarlier') {
     };
     // habillage méditerranéen (visuel seulement, aucune collision, tirage isolé) : soubassement, pilastres d'angle, bandeau, arcs aveugles autour des portes, couronnement, pots de fleurs aux balcons
     const MED = ['alg', 'tun', 'val'].includes(k), ARC = new Map();
+    // habillage de machiya (visuel seulement, aucune collision, tirage isolé) : socle de pierre, poteaux et poutres sombres, rive d'auvent en tuiles, fenêtres à lattes à l'étage, noren et lanternes
+    const kyoto = (q, L, h, G, F, fl, n) => {
+      const m0 = q.at(0, 0, 0).elements; let sd = (Math.abs(Math.round(m0[12] * 7.3 + m0[14] * 13.1)) % 2147483646) + 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      const BO = 0x2c2018, BO2 = 0x3a2a1e;
+      q.b('slab', L + .02, .32, .1, 0, 0, .05, 0x7e7b74);
+      for (const u of [-L / 2 + .08, L / 2 - .08]) q.b('slab', .16, h - .32, .1, u, .32, .07, BO); // poteaux d'angle seulement : budget de triangles
+      q.b('slab', L, .2, .12, 0, h - .3, .08, BO);
+      q.b('slab', L + .1, .13, .14, 0, G - .1, .88, 0x34363a);
+      if (fl >= 2) for (let i = 0; i < n; i++) if (rnd() < .5) { const u = -L / 2 + L * (i + .5) / n; q.b('kos', .9, .8, .05, u, G + .75, .1, 0x5a4636); q.b('slab', .98, .07, .08, u, G + 1.55, .1, BO); }
+      for (let i = 0; i < n; i++) { const u = -L / 2 + L * (i + .5) / n, v = rnd(); if (v < .35) q.b('slab', 1.1, .62, .02, u, G - .92, .52, [0x1f2a44, 0x3a2a2a, 0x6a1e1a][rnd() * 3 | 0]); else if (v < .55) { put('slab', new THREE.IcosahedronGeometry(.2, 0).scale(1, 1.35, 1), q.at(u + .75, 2.35, .45), v < .45 ? 0xb8402c : 0xe8dcc0); q.b('slab', .03, .3, .03, u + .75, 2.62, .45, BO); } }
+    };
     const medit = (q, L, h, G, F, S, c, n) => {
       const m0 = q.at(0, 0, 0).elements; let sd = (Math.abs(Math.round(m0[12] * 7.3 + m0[14] * 13.1)) % 2147483646) + 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
       const tr = C(S.trim ?? C(c, 1.12), 1.06), pi = C(tr, .86), so = k === 'val' ? C(c, .66) : C(0xbfb29a, .95); // encadrements plus clairs que l'enduit, pilastres et soubassement plus sombres
@@ -569,7 +580,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
       if (S.flat) { B('slab', W + .3, .55, Dd + .3, cx, h, cz, { c: C(c, .82) }); if (fl > 6) B('slab', W * .4, 3, Dd * .4, cx + W * .1, h + .5, cz, { c: 0x6a6a6a }); }
       else if (ita) roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), C(0xffffff, .82 + rnd() * .22), az, 'tuile_ita'); else roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), S.roof[rnd(S.roof.length) | 0], az);
       for (const f of faces) { const q = face(x0, x1, z0, z1, f), L = q.L, n = Math.max(1, Math.round(L / 5));
-        if (S.wood) { q.b('kos', L - .4, 2.6, .08, 0, .2, .04, C(c, 1.2)); q.b('slab', L, .18, .9, 0, G - .2, .45, 0x3a3c40); }
+        if (S.wood) { q.b('kos', L - .4, 2.6, .08, 0, .2, .04, C(c, 1.2)); q.b('slab', L, .18, .9, 0, G - .2, .45, 0x3a3c40); kyoto(q, L, h, G, F, fl, n); }
         else for (let i = 0; i < n; i++) { const u = -L / 2 + L * (i + .5) / n; if (ita) { const sw = Math.min(2.6, L / n - .6); // boutique ou porte à la toscane : encadrement de pierre, menuiserie de bois, store de toile
             if (rnd() < S.shop) { q.b('slab', sw + .5, 3.1, .12, u, 0, .06, 0xd8ccb4); q.b('plain', sw, 2.8, .1, u, 0, .1, 0x3b2a1c); q.b('glass', sw - .3, 2.3, .06, u, .35, .16, 0x6a5840); q.b('plain', sw - .3, .1, .08, u, 1.5, .19, 0x2a1d12);
               if (rnd() < .7) { const ac = [0x7a2a22, 0x2f4a36, 0xb08a4a, 0x4a3a2a, 0x8a3a1e][rnd(5) | 0]; q.b('plain', sw + .4, .08, 1.3, u, 3.25, .7, ac); q.b('plain', sw + .4, .35, .05, u, 2.9, 1.34, ac); } }
