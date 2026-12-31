@@ -72,7 +72,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
     B('plain', W - 2 * T, .15, D - 2 * T, cx, h - .15, cz, { c: 0x5a4a3a }); B('plain', 1.4, .75, .8, fw ? x0 + T + 1.6 : x1 - T - 1.6, 0, z1 - T - 1.2, { c: 0x6a4a30, hit: 1 }); chaise((fw ? x0 + T + 1.6 : x1 - T - 1.6) + (fw ? 1.05 : -1.05), 0, z1 - T - 1.2, fw ? H : -H); chaise(fw ? x0 + T + 1.6 : x1 - T - 1.6, 0, z1 - T - 2.05, 0);
   }
   // habillage alpin (visuel seulement, aucune collision) : chaînages d'angle en pierre de taille, soubassement, balcons de bois, chevrons d'avant-toit
-  const ALP = city === 'pontarlier', BOIS = 0x4e3626, BOIS2 = 0x3a281c;
+  const ALP = ['pontarlier', 'besancon', 'ornans', 'belfort', 'morteau', 'montbeliard'].includes(city), BOIS = 0x4e3626, BOIS2 = 0x3a281c;
   function alpin(q, L, f, h, G, F, fl, az, main, stone, ent) {
     const m0 = q.at(0, 0, 0).elements; let sd = (Math.abs(Math.round(m0[12] * 7.3 + m0[14] * 13.1)) % 2147483646) + 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; // tirage propre à la façade : ne touche pas la suite aléatoire de la ville (collisions identiques)
     const pt = C(0xd8cdb6, .97); q.b('ash', L + .02, .55, .09, 0, 0, .045, C(0xb9ad98, .95)); // soubassement en pierre
