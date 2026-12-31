@@ -574,7 +574,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
         for (const sx of [-1, 1]) q.b('slab', .2, 2.95, .1, u + sx * (r + .1), 0, .05, tr); }
       if (S.balc && !fk) for (let x = -L / 2 + .9; x < L / 2 - .7; x += 1.6) if (rnd() < .5) { const y = G + .12; q.b('plain', .34, .3, .34, x, y, .35, 0xa5553a); put('plain', new THREE.IcosahedronGeometry(.24, 0), q.at(x, y + .45, .35), [0x4f6a35, 0x5d7a3c, 0xb03a5a, 0xc8553d][rnd() * 4 | 0]); }
     };
-    const bld = (x0, x1, z0, z1, faces, fl, c) => { if (WIN) return itaBld(x0, x1, z0, z1, faces, fl);
+    const bld = (x0, x1, z0, z1, faces, fl, c) => { if (WIN) return itaBld(x0, x1, z0, z1, faces, fl); if (k === 'nyc') c = C(c, 1.12); /* tours de New York un peu plus claires */
       const G = 3.6, F = 3.2, h = G + fl * F, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, Dd = z1 - z0, az = faces[0] === 'e' || faces[0] === 'w';
       const ita = k === 'ita', fq = ita ? 'f_ita' + (rnd() * 4 | 0) : fk; B(ita ? 'soub_ita' : 'plas', W, G, Dd, cx, 0, cz, { c: ita ? C(0xffffff, .92 + rnd() * .1) : C(c, .9), hit: 1, s: ita ? 3 : 4 }); if (fq) B(fq, W, fl * F, Dd, cx, G, cz, { c: ita ? C(0xffffff, .9 + rnd() * .14) : fkt(c), hit: 1, s: 6.4 }); else B(S.tex(fl), W, fl * F, Dd, cx, G, cz, { c, hit: 1, s: 3.2 });
       if (S.flat) { B('slab', W + .3, .55, Dd + .3, cx, h, cz, { c: C(c, .82) }); if (fl > 6) B('slab', W * .4, 3, Dd * .4, cx + W * .1, h + .5, cz, { c: 0x6a6a6a }); }
