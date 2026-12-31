@@ -33,7 +33,8 @@ export const KINDS = [null,
   { id: 'brute', n: 'Lourd', hp: 330, sc: 1.12, sp: .74, dm: 1.25, ac: .8, cd: .85, b: 7, rg: 45 },
   { id: 'snip', n: 'Tireur d’élite', hp: 75, sc: 1, sp: .9, dm: 4.2, ac: 1.5, cd: 2.3, b: 1, rg: 95 },
   { id: 'boucl', n: 'Porte-bouclier', hp: 150, sc: 1.03, sp: .85, dm: .9, ac: .85, cd: 1, b: 3, rg: 50, shield: 1 },
-  { id: 'pretre', n: 'Soigneur', hp: 120, sc: 1, sp: .95, dm: .7, ac: .8, cd: 1.4, b: 2, rg: 50, heal: 1 }];
+  { id: 'pretre', n: 'Soigneur', hp: 120, sc: 1, sp: .95, dm: .7, ac: .8, cd: 1.4, b: 2, rg: 50, heal: 1 },
+  { id: 'cmd', n: 'Commando', hp: 120, sc: 1.02, sp: 1.2, dm: 1.15, ac: 1.2, cd: .75, b: 4, rg: 65 }];
 const mats = {}; let shG = null;
 export function setKind(s, i, stats = true) {
   const K = KINDS[i]; if (!K || s.ki === i) return s; s.ki = i; s.K = K; s.sc = K.sc; s.o.scale.setScalar(K.sc); s.name = K.n;
@@ -45,7 +46,7 @@ export function setKind(s, i, stats = true) {
 // tirage : les classes arrivent peu à peu, avec un plafond de chacune en même temps
 export function pickKind(level, foes) {
   const n = i => foes.filter(f => !f.dead && f.ki === i).length, r = Math.random(); const pool = [];
-  if (level >= 1 && n(1) < 3) pool.push([1, .17]); if (level >= 2 && n(4) < 2) pool.push([4, .11]); if (level >= 3 && n(2) < 1 + (level > 8)) pool.push([2, .09]); if (level >= 3 && n(3) < 1 + (level > 10)) pool.push([3, .09]); if (level >= 4 && n(5) < 1) pool.push([5, .08]);
+  if (level >= 1 && n(1) < 3) pool.push([1, .17]); if (level >= 2 && n(4) < 2) pool.push([4, .11]); if (level >= 3 && n(2) < 1 + (level > 8)) pool.push([2, .09]); if (level >= 3 && n(3) < 1 + (level > 10)) pool.push([3, .09]); if (level >= 4 && n(5) < 1) pool.push([5, .08]); if (level >= 6 && n(6) < 1 + (level > 12)) pool.push([6, .08]);
   let a = 0; for (const [i, p] of pool) if (r < (a += p)) return i; return 0;
 }
 
