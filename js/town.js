@@ -20,9 +20,11 @@ const ABST = {
 };
 const H = Math.PI / 2, V = (x, y, z) => new THREE.Vector3(x, y, z), C = (c, k) => new THREE.Color(c).multiplyScalar(k);
 const RX = -.9; // axe de la chaussée
+// bâtiments dont le visuel vient d'un vrai modèle 3D (.glb) : emprise exacte du plan existant
+const GLBT = [{ city: 'pontarlier', k: 'pont1', x0: 23.2, x1: 46, z0: 86, z1: 97.4 }];
 
 export function buildTown(scene, K, city = 'pontarlier') {
-  const g = new THREE.Group(); scene.add(g); roofs.length = 0;
+  const g = new THREE.Group(); scene.add(g); roofs.length = 0; const GLBS = [];
   // chaises en bois (modèle 3D texturé) : posées en instances une fois le maillage chargé
   const CH = [], chaise = (x, y, z, ry) => { CH.push([x, y, z, ry + rnd(-.25, .25)]); col(x, y + .25, z, .5, .5, .5); }; const { B, put, cyl, beam, col, car, bus, jersey, rub, uvBox, hut, crate } = K; boxes.length = 0;
   const std = o => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, envMapIntensity: .55, ...o });
@@ -86,6 +88,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
       for (const sx of [-1, 1]) { q.b('plain', .08, 1, .08, u + sx * (bw / 2 - .04), y + .1, .93, BOIS2); q.b('plain', .14, .5, .14, u + sx * (bw / 2 - .25), y - .5, .12, BOIS2); } }
   }
   function house(x0, x1, z0, z1, faces, fl, tint, o = {}) {
+    const gk = GLBT.find(t => t.city === city && Math.abs(t.x0 - x0) < .01 && Math.abs(t.z0 - z0) < .01 && Math.abs(t.x1 - x1) < .01 && Math.abs(t.z1 - z1) < .01); if (gk) { K.mute = 1; GLBS.push({ k: gk.k, x0, x1, z0, z1, h: 3.9 + fl * 3.05, face: faces[0] }); } // bâtiment remplacé par un modèle 3D : on garde collisions, toit praticable et tirages aléatoires, on retire seulement le visuel
     const G = 3.9, F = 3.05, h = G + fl * F, main = faces[0], az = main === 'e' || main === 'w', stone = city === 'pontarlier' ? C(0xd6b978, .97) : C(0xcdbb95, .95), ent = o.enter ?? (fl >= 1 && x1 - x0 >= 8 && z1 - z0 >= 8 && rnd() < .16);
     if (ent) shell(x0, x1, z0, z1, fl, G, F, h, main, tint, o); else B(o.ash ? 'ash' : 'plas', x1 - x0, h, z1 - z0, (x0 + x1) / 2, 0, (z0 + z1) / 2, { c: tint, hit: 1, s: 4 });
     const rc = [0x7a3426, 0x6b3a2c, 0x5e4038, 0x84402c][rnd(4) | 0], rise = Math.min(5.2, (az ? x1 - x0 : z1 - z0) * .36); if (o.flat) B('slab', x1 - x0 + .3, .55, z1 - z0 + .3, (x0 + x1) / 2, h, (z0 + z1) / 2, { c: C(tint, .82) }); else roof(x0, x1, z0, z1, h, rise, rc, az);
@@ -100,6 +103,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
       const dn = o.flat ? 0 : Math.max(1, Math.round(L / 5)); for (let i = 0; i < dn; i++) { const u = -L / 2 + L * (i + .5) / dn, ob = -1.35, y = h + .25; q.b(city === 'pontarlier' ? 'metal' : 'plas', 1.15, 1.35, 1.7, u, y, ob, city === 'pontarlier' ? 0xaeb4b8 : tint); q.q('win', .8, 1, u, y + .18, ob + .87, 0xffffff); const r = uvBox(1, .07, 2, 2); for (const s of [-1, 1]) put(city === 'pontarlier' ? 'metal' : 'tile', uvBox(.86, .07, 2, 2), q.at(u + s * .34, y + 1.55, ob + .05).multiply(M4(0, 0, 0, 0, 0, -s * .62)), city === 'pontarlier' ? 0x9ea4a8 : rc); }
     }
     for (let i = 0; i < (o.flat ? 0 : 2); i++) { const x = (x0 + x1) / 2 + (az ? rnd(-1, 1) : (i - .5) * (x1 - x0) * .7), z = (z0 + z1) / 2 + (az ? (i - .5) * (z1 - z0) * .7 : rnd(-1, 1)); B('brick', .7, 2, .9, x, h + rise - .9, z, { c: city === 'pontarlier' ? 0xb0442e : 0xa88f80 }); for (const s of [-.2, .2]) cyl('plain', .1, .12, .4, x, h + rise + 1.1, z + s, 0x7d4633, 8); }
+    K.mute = 0;
   }
   // --- mobilier commun
   const lamp = (x, z) => { const c = 0x46161a; cyl('metal', .06, .1, 3.7, x, 0, z, c, 10); cyl('metal', .14, .2, .8, x, 0, z, c, 10); for (const [a, b, h] of [[0, 0, 4.1], [-.5, 0, 3.7], [.5, 0, 3.7]]) { if (a) beam('metal', V(x, 3.35, z), V(x + a, 3.65, z), .05, c); cyl('metal', .17, .1, .42, x + a, h - .1, z, c, 6); put('lit', new THREE.BoxGeometry(.2, .3, .2), M4(x + a, h + .13, z), 0xffe0ae); put('metal', new THREE.ConeGeometry(.24, .24, 6), M4(x + a, h + .44, z), c); } col(x, 2, z, .3, 4, .3); };
@@ -218,7 +222,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
   if (!ABK[city]) { const N = 120, M = 7, P = [], Co = [], I = [], a0 = new THREE.Color(0x35402c), f = FOG.clone().multiplyScalar(1.15), h = (t, k) => (Math.sin(t * 3 + 1) * .5 + Math.sin(t * 7 + 2) * .28 + Math.sin(t * 17) * .1 + 1.2) * k; for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const t = i / N * 6.2832, k = j / M, r = 150 + k * 190, y = k * k * 38 * h(t, 1) + k * 8 + (j ? Math.sin(i * 12.99 + j * 7.1) * 1.8 * k : -3); P.push(Math.cos(t) * r, y, 60 + Math.sin(t) * r); const c = a0.clone().multiplyScalar(.75 + .5 * Math.abs(Math.sin(i * 5.3 + j * 2.1))).lerp(new THREE.Color(0xd9dde0), k > .75 ? (k - .75) * 1.6 : 0).lerp(f, .35 + k * .3); Co.push(c.r, c.g, c.b); if (i < N && j < M) { const q = i * (M + 1) + j; I.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1); } } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(Co, 3)); G.setIndex(I); const m = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; g.add(m); }
   pts.chairs = CH; if (CH.length) chargeMaillage('chaise').then(M => { if (!M) return; const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(M.P, 3)); const n = new Float32Array(M.N.length); for (let i = 0; i < n.length; i++) n[i] = M.N[i] / 127; ge.setAttribute('normal', new THREE.BufferAttribute(n, 3)); ge.setAttribute('uv', new THREE.BufferAttribute(M.UV, 2)); ge.setIndex(new THREE.BufferAttribute(M.I, 1)); ge.scale(.92, .92, .92);
     const im = new THREE.InstancedMesh(ge, new THREE.MeshStandardMaterial({ map: M.tex, roughness: .75 }), CH.length); CH.forEach(([x, y, z, r], i) => im.setMatrixAt(i, M4(x, y, z, 0, r))); im.castShadow = im.receiveShadow = true; g.add(im); });
-  return { group: g, boxes: boxes.slice(), roofs: roofs.slice(), clock, pts };
+  return { group: g, boxes: boxes.slice(), roofs: roofs.slice(), clock, pts, glbs: GLBS };
   // ================= Besançon : le pont Battant, la Grande Rue et la Porte Noire =================
   // Plan inspiré du centre (Battant, quai Vauban, Grande Rue, palais Granvelle, square Castan, cathédrale Saint-Jean, citadelle) : non relevé au mètre.
   function besancon() {
