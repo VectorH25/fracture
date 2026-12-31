@@ -50,7 +50,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
     quad(a[1], 1); quad(a[0], -1); const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); put(tm, G, null, c); if (rise > .3) roofs.push(alongZ ? { x0: a[0], x1: a[1], z0: b[0], z1: b[1], y: e + .05, rise: y + rise - e, m: mid, hw: mid - a[0], az: 1 } : { x0: b[0], x1: b[1], z0: a[0], z1: a[1], y: e + .05, rise: y + rise - e, m: mid, hw: mid - a[0], az: 0 });
     const sh = new THREE.Shape([V(a[0] + o, 0), V(a[1] - o, 0), V(mid, rise * .93)].map(p => new THREE.Vector2(p.x - mid, p.y))), ge = new THREE.ExtrudeGeometry(sh, { depth: b[1] - b[0] - .1, bevelEnabled: false }); ge.translate(0, 0, .05); put('plas', ge, alongZ ? M4(mid, y, b[0]) : M4(b[0], y, mid, 0, H), 0xa59c8e); return { mid, sl };
   };
-  const SHUT = [0x55646b, 0x6d5a48, 0x7a8a86, 0x8d2f24, 0x4b5a47]; let shop = 0;
+  const SHUT = city === 'pontarlier' ? [0x8a5a64, 0x7a4e58, 0x94646c, 0x6e4a52, 0x9a7078] : [0x55646b, 0x6d5a48, 0x7a8a86, 0x8d2f24, 0x4b5a47]; let shop = 0;
   // maison praticable : murs percés de vraies fenêtres, planchers, escalier tournant d'étage en étage
   function shell(x0, x1, z0, z1, fl, G, F, h, main, tint, o) {
     (pts.ent ||= []).push([x0, x1, z0, z1, fl, main]);
@@ -75,18 +75,18 @@ export function buildTown(scene, K, city = 'pontarlier') {
   const ALP = ['pontarlier', 'besancon', 'ornans', 'belfort', 'morteau', 'montbeliard'].includes(city), BOIS = 0x4e3626, BOIS2 = 0x3a281c;
   function alpin(q, L, f, h, G, F, fl, az, main, stone, ent) {
     const m0 = q.at(0, 0, 0).elements; let sd = (Math.abs(Math.round(m0[12] * 7.3 + m0[14] * 13.1)) % 2147483646) + 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; // tirage propre à la façade : ne touche pas la suite aléatoire de la ville (collisions identiques)
-    const pt = C(0xd8cdb6, .97); q.b('ash', L + .02, .55, .09, 0, 0, .045, C(0xb9ad98, .95)); // soubassement en pierre
+    const pt = city === 'pontarlier' ? C(0xd2b06a, .97) : C(0xd8cdb6, .97); q.b('ash', L + .02, .55, .09, 0, 0, .045, C(0xb9ad98, .95)); // soubassement en pierre
     for (const sd of [-1, 1]) for (let y = .55, k = 0; y < h - .45; y += .58, k++) { const w = k % 2 ? .38 : .64; q.b('ash', w, .54, .07, sd * (L / 2 - w / 2), y, .035, pt); } // chaînages alternés, long et court
     const eave = az ? (f === 'e' || f === 'w') : (f === 'n' || f === 's');
     if (eave) { for (let u = -L / 2 + .3; u <= L / 2 - .3; u += .78) q.b('plain', .12, .15, .5, u, h - .2, .25, BOIS2); q.b('plain', L + .9, .2, .05, 0, h - .32, .5, BOIS); } // chevrons et planche de rive
     else q.b('ash', L, .26, .5, 0, h - .26, .22, stone);
-    if (f === main && fl >= 2 && rnd() < .45) { const bw = Math.min(L - 1.4, 2.7 * (1 + (rnd() * 2 | 0))), y = G + F - .12, u = (rnd() - .5) * (L - bw - 1.2); // balcon de bois à l'étage, au-dessus de 2,5 m
+    if (city !== 'pontarlier' && f === main && fl >= 2 && rnd() < .45) { const bw = Math.min(L - 1.4, 2.7 * (1 + (rnd() * 2 | 0))), y = G + F - .12, u = (rnd() - .5) * (L - bw - 1.2); // balcon de bois à l'étage, au-dessus de 2,5 m
       q.b('plain', bw, .14, .95, u, y, .48, BOIS); q.b('plain', bw, .08, .08, u, y + 1, .92, BOIS2); q.b('plain', bw, .08, .06, u, y + .2, .92, BOIS2);
       for (let x = -bw / 2 + .1; x <= bw / 2 - .1; x += .19) q.b('plain', .06, .8, .045, u + x, y + .22, .92, BOIS);
       for (const sx of [-1, 1]) { q.b('plain', .08, 1, .08, u + sx * (bw / 2 - .04), y + .1, .93, BOIS2); q.b('plain', .14, .5, .14, u + sx * (bw / 2 - .25), y - .5, .12, BOIS2); } }
   }
   function house(x0, x1, z0, z1, faces, fl, tint, o = {}) {
-    const G = 3.9, F = 3.05, h = G + fl * F, main = faces[0], az = main === 'e' || main === 'w', stone = C(0xcdbb95, .95), ent = o.enter ?? (fl >= 1 && x1 - x0 >= 8 && z1 - z0 >= 8 && rnd() < .16);
+    const G = 3.9, F = 3.05, h = G + fl * F, main = faces[0], az = main === 'e' || main === 'w', stone = city === 'pontarlier' ? C(0xd6b978, .97) : C(0xcdbb95, .95), ent = o.enter ?? (fl >= 1 && x1 - x0 >= 8 && z1 - z0 >= 8 && rnd() < .16);
     if (ent) shell(x0, x1, z0, z1, fl, G, F, h, main, tint, o); else B(o.ash ? 'ash' : 'plas', x1 - x0, h, z1 - z0, (x0 + x1) / 2, 0, (z0 + z1) / 2, { c: tint, hit: 1, s: 4 });
     const rc = [0x7a3426, 0x6b3a2c, 0x5e4038, 0x84402c][rnd(4) | 0], rise = Math.min(5.2, (az ? x1 - x0 : z1 - z0) * .36); if (o.flat) B('slab', x1 - x0 + .3, .55, z1 - z0 + .3, (x0 + x1) / 2, h, (z0 + z1) / 2, { c: C(tint, .82) }); else roof(x0, x1, z0, z1, h, rise, rc, az);
     for (const f of faces) {
@@ -97,9 +97,9 @@ export function buildTown(scene, K, city = 'pontarlier') {
       if (f === main && o.arc) { const m = Math.max(1, Math.round(L / 3.8)), mw = L / m, r = (mw - .9) / 2; for (let i = 0; i < m; i++) { const u = -L / 2 + mw * (i + .5); q.b('plain', mw - .9, 2.2 + r, .05, u, 0, .02, 0x14120f); if (rnd() < .4) q.q('lit', mw - 1.4, 1.2, u, .8, .06, 0xc9a77a); q.b('ash', .9, 2.2, .5, u - mw / 2 + .45, 0, .22, stone); const sh = new THREE.Shape([[-mw / 2, 0], [mw / 2, 0], [mw / 2, r + .5], [-mw / 2, r + .5]].map(p => new THREE.Vector2(...p))), hp = new THREE.Path(); hp.moveTo(r, 0); hp.absarc(0, 0, r, 0, Math.PI, false); hp.lineTo(r, 0); sh.holes.push(hp); put('ash', new THREE.ExtrudeGeometry(sh, { depth: .5, bevelEnabled: false, curveSegments: 12 }), q.at(u, 2.2, -.03), stone); } q.b('ash', .9, 2.2, .5, L / 2 - .45, 0, .22, stone); q.b('ash', L, .3, .6, 0, G - .1, .25, stone); }
       else if (f === main && !o.blind) { const m = Math.max(1, Math.round(L / 6.5)), mw = L / m; for (let i = 0; i < m; i++) { const u = -L / 2 + mw * (i + .5), id = shop++ % NAMES.length, tc = NAMES[id][1]; q.b('plain', mw - .5, 3.1, .06, u, 0, .02, 0x0d0c0b); q.b('glass', mw * .36, 2.15, .05, u - mw * .22, .55, .07, 0x39434a); q.b('glass', mw * .36, 2.15, .05, u + mw * .22, .55, .07, 0x39434a); if (rnd() < .55) q.q('lit', mw * .33, .9, u - mw * .22, .7, .1, 0xc9a77a); q.b('plain', mw - .5, .5, .14, u, 0, .05, C(tc, .7)); q.b('glass', .95, 2.5, .05, u, .05, .08, 0x23282b); for (const s of [-1, 1]) q.b('plain', .14, 3, .16, u + s * (mw / 2 - .3), 0, .07, tc); q.b('plain', mw - .45, .66, .2, u, 2.95, .08, tc); q.q('sign', Math.min(mw - .7, 5.2), .56, u, 3, .19, 0xffffff, a => { for (let e = 0; e < 4; e++) a.setY(e, 1 - (id + 1 - a.getY(e)) / 10); }); if (rnd() < .45) { const aw = new THREE.BoxGeometry(mw - .6, .05, 1.5); put('plain', aw, q.at(u, 2.72, .85).multiply(M4(0, 0, 0, .28)), C(tc, 1.15)); q.b('plain', mw - .6, .22, .03, u, 2.32, 1.55, tc); } } }
       else for (let i = 0; i < n; i++) { const u = -L / 2 + w * (i + .5); q.b('ash', 1.3, 2, .1, u, .9, .03, stone); q.q('win', 1, 1.75, u, 1, .09, 0xffffff); }
-      const dn = o.flat ? 0 : Math.max(1, Math.round(L / 5)); for (let i = 0; i < dn; i++) { const u = -L / 2 + L * (i + .5) / dn, ob = -1.35, y = h + .25; q.b('plas', 1.15, 1.35, 1.7, u, y, ob, tint); q.q('win', .8, 1, u, y + .18, ob + .87, 0xffffff); const r = uvBox(1, .07, 2, 2); for (const s of [-1, 1]) put('tile', uvBox(.86, .07, 2, 2), q.at(u + s * .34, y + 1.55, ob + .05).multiply(M4(0, 0, 0, 0, 0, -s * .62)), rc); }
+      const dn = o.flat ? 0 : Math.max(1, Math.round(L / 5)); for (let i = 0; i < dn; i++) { const u = -L / 2 + L * (i + .5) / dn, ob = -1.35, y = h + .25; q.b(city === 'pontarlier' ? 'metal' : 'plas', 1.15, 1.35, 1.7, u, y, ob, city === 'pontarlier' ? 0xaeb4b8 : tint); q.q('win', .8, 1, u, y + .18, ob + .87, 0xffffff); const r = uvBox(1, .07, 2, 2); for (const s of [-1, 1]) put(city === 'pontarlier' ? 'metal' : 'tile', uvBox(.86, .07, 2, 2), q.at(u + s * .34, y + 1.55, ob + .05).multiply(M4(0, 0, 0, 0, 0, -s * .62)), city === 'pontarlier' ? 0x9ea4a8 : rc); }
     }
-    for (let i = 0; i < (o.flat ? 0 : 2); i++) { const x = (x0 + x1) / 2 + (az ? rnd(-1, 1) : (i - .5) * (x1 - x0) * .7), z = (z0 + z1) / 2 + (az ? (i - .5) * (z1 - z0) * .7 : rnd(-1, 1)); B('brick', .7, 2, .9, x, h + rise - .9, z, { c: 0xa88f80 }); for (const s of [-.2, .2]) cyl('plain', .1, .12, .4, x, h + rise + 1.1, z + s, 0x7d4633, 8); }
+    for (let i = 0; i < (o.flat ? 0 : 2); i++) { const x = (x0 + x1) / 2 + (az ? rnd(-1, 1) : (i - .5) * (x1 - x0) * .7), z = (z0 + z1) / 2 + (az ? (i - .5) * (z1 - z0) * .7 : rnd(-1, 1)); B('brick', .7, 2, .9, x, h + rise - .9, z, { c: city === 'pontarlier' ? 0xb0442e : 0xa88f80 }); for (const s of [-.2, .2]) cyl('plain', .1, .12, .4, x, h + rise + 1.1, z + s, 0x7d4633, 8); }
   }
   // --- mobilier commun
   const lamp = (x, z) => { const c = 0x46161a; cyl('metal', .06, .1, 3.7, x, 0, z, c, 10); cyl('metal', .14, .2, .8, x, 0, z, c, 10); for (const [a, b, h] of [[0, 0, 4.1], [-.5, 0, 3.7], [.5, 0, 3.7]]) { if (a) beam('metal', V(x, 3.35, z), V(x + a, 3.65, z), .05, c); cyl('metal', .17, .1, .42, x + a, h - .1, z, c, 6); put('lit', new THREE.BoxGeometry(.2, .3, .2), M4(x + a, h + .13, z), 0xffe0ae); put('metal', new THREE.ConeGeometry(.24, .24, 6), M4(x + a, h + .44, z), c); } col(x, 2, z, .3, 4, .3); };
@@ -111,7 +111,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
   function flag(x, y, z, ry) { [0x1d3c8c, 0xf0ede4, 0xc02a22].forEach((c, i) => put('plain', new THREE.BoxGeometry(.34, .95, .02), M4(x, y - .55, z, 0, ry).multiply(M4(-.34 + i * .34, -i * .1, 0, 0, (i - 1) * .3)), c)); }
   let clock = () => { }; const pts = {};
   if (city === 'pontarlier') {
-  const T = [0xd9cba8, 0xcfc4b2, 0xd8b877, 0xc9c6bd, 0xe0d6bf, 0xc7a983, 0xb9b4a9, 0xd6c49c, 0xd9d3c6, 0xbfae92];
+  const T = [0xd9cdc4, 0xd4c6bf, 0xe0d2bf, 0xcfc4bd, 0xe2d8cc, 0xd8c2a8, 0xc9bfb6, 0xdcc9b0, 0xdcd3cc, 0xcdbba4]; // enduits rosés, beiges et gris clair
   // rue de la République, côté ouest (n° 95 vers 69) puis côté est (n° 76 vers la rue de la Halle)
   [[2.6, 11.3, 2], [15.2, 24, 3], [24, 34, 3], [34, 44, 2], [44, 53, 3], [53, 63.6, 3], [68.2, 75, 3], [75, 84, 2], [84, 98.4, 3]].forEach(([a, b, f], i) => house(-23, -9, a, b, a > 15 && a < 16 || a > 68 && a < 69 ? ['e', 'n'] : b < 12 || b > 63 && b < 64 ? ['e', 's'] : ['e'], f, T[i]));
   [[98.8, 115, 3], [115, 129, 3], [129, 158, 3]].forEach(([a, b, f], i) => house(-26, -10.6, a, b, ['e'], f, [0xcdb98f, 0xc4bfb3, 0xd3c094][i], { blind: i === 2, ash: i !== 1 }));
@@ -549,6 +549,20 @@ export function buildTown(scene, K, city = 'pontarlier') {
       roof(x0 - .5, x1 + .5, z0 - .5, z1 + .5, h + .1, Math.min(S.rise, (az ? W : Dd) * S.pitch), C(0xffffff, .85 + rnd() * .2), az, 'ph_toit');
       if (rnd() < .35) { const ccx = x0 + W * (.2 + rnd() * .6), ccz = z0 + Dd * (.2 + rnd() * .6); B('ph_brique', .6, 1.5, .6, ccx, h + .5, ccz, { c: 0xffffff, s: 1.2 }); B('slab', .8, .1, .8, ccx, h + 2, ccz, { c: 0x9a8a78 }); }
     };
+    // habillage méditerranéen (visuel seulement, aucune collision, tirage isolé) : soubassement, pilastres d'angle, bandeau, arcs aveugles autour des portes, couronnement, pots de fleurs aux balcons
+    const MED = ['alg', 'tun', 'val'].includes(k), ARC = new Map();
+    const medit = (q, L, h, G, F, S, c, n) => {
+      const m0 = q.at(0, 0, 0).elements; let sd = (Math.abs(Math.round(m0[12] * 7.3 + m0[14] * 13.1)) % 2147483646) + 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      const tr = C(S.trim ?? C(c, 1.12), 1.06), pi = C(tr, .86), so = k === 'val' ? C(c, .66) : C(0xbfb29a, .95); // encadrements plus clairs que l'enduit, pilastres et soubassement plus sombres
+      q.b('slab', L + .02, .62, .08, 0, 0, .04, so); q.b('slab', L, .16, .14, 0, G - .1, .07, tr);
+      for (const sd2 of [-1, 1]) q.b('slab', .4, h - .62, .06, sd2 * (L / 2 - .2), .62, .03, pi);
+      if (S.flat) q.b('slab', L, .18, .24, 0, h - .22, .12, C(tr, .92)); else { for (let u = -L / 2 + .3; u <= L / 2 - .3; u += .8) q.b('plain', .1, .12, .45, u, h - .16, .22, 0x4a3a2c); q.b('plain', L + .9, .18, .04, 0, h - .3, .46, 0x5a4a3a); }
+      for (let i = 0; i < n; i++) { if (rnd() > .55) continue; const u = -L / 2 + L * (i + .5) / n, aw = Math.round(Math.min(2.7, L / n - .3) * 5) / 5, r = aw / 2, ry = Math.min(.6, G - 3.05) / r; if (ry <= .05) continue;
+        const ck = aw + ':' + ry.toFixed(2); let ag = ARC.get(ck); if (!ag) { const sh = new THREE.Shape(); sh.absarc(0, 0, r + .2, 0, Math.PI, false); sh.lineTo(-r, 0); sh.absarc(0, 0, r, Math.PI, 0, true); sh.lineTo(r + .2, 0); ag = new THREE.ExtrudeGeometry(sh, { depth: .1, bevelEnabled: false, curveSegments: 6 }).scale(1, ry, 1); ARC.set(ck, ag); } // un seul arc par taille, recopié à la fusion
+        put('slab', ag, q.at(u, 2.95, .01), tr);
+        for (const sx of [-1, 1]) q.b('slab', .2, 2.95, .1, u + sx * (r + .1), 0, .05, tr); }
+      if (S.balc && !fk) for (let x = -L / 2 + .9; x < L / 2 - .7; x += 1.6) if (rnd() < .5) { const y = G + .12; q.b('plain', .34, .3, .34, x, y, .35, 0xa5553a); put('plain', new THREE.IcosahedronGeometry(.24, 0), q.at(x, y + .45, .35), [0x4f6a35, 0x5d7a3c, 0xb03a5a, 0xc8553d][rnd() * 4 | 0]); }
+    };
     const bld = (x0, x1, z0, z1, faces, fl, c) => { if (WIN) return itaBld(x0, x1, z0, z1, faces, fl);
       const G = 3.6, F = 3.2, h = G + fl * F, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, Dd = z1 - z0, az = faces[0] === 'e' || faces[0] === 'w';
       const ita = k === 'ita', fq = ita ? 'f_ita' + (rnd() * 4 | 0) : fk; B(ita ? 'soub_ita' : 'plas', W, G, Dd, cx, 0, cz, { c: ita ? C(0xffffff, .92 + rnd() * .1) : C(c, .9), hit: 1, s: ita ? 3 : 4 }); if (fq) B(fq, W, fl * F, Dd, cx, G, cz, { c: ita ? C(0xffffff, .9 + rnd() * .14) : fkt(c), hit: 1, s: 6.4 }); else B(S.tex(fl), W, fl * F, Dd, cx, G, cz, { c, hit: 1, s: 3.2 });
@@ -566,6 +580,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
           q.b('metal', .05, .05, 1.5, u, y, .75, 0x2a2826); q.b('plain', .03, 1.7, .5, u, y - 1.7, 1.2, c1); q.b('plain', .03, 1.7, .5, u, y - 1.7, 1.45, c2); }
         if (S.balc && !fk) for (let j = 0; j < Math.min(fl, 6); j++) if (j === 0 || rnd() < .55) { const y = G + j * F; q.b('slab', L - .4, .12, .7, 0, y, .35, S.trim); q.b('metal', L - .4, .9, .03, 0, y + .12, .68, 0x1c1c1c); }
         if (S.corn) q.b('slab', L, .6, .5, 0, h - .6, .25, C(c, .8));
+        if (MED) medit(q, L, h, G, F, S, c, n);
       }
     };
     const P = S.pal; let n = 0;

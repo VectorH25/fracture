@@ -100,13 +100,14 @@ export function makeGround(renderer, scene, cob) {
   const herb = new THREE.TextureLoader().load('img/herbe.jpg'); herb.wrapS = herb.wrapT = THREE.RepeatWrapping; herb.colorSpace = THREE.SRGBColorSpace; herb.anisotropy = 8;
   cob = new THREE.TextureLoader().load('img/paves.jpg'); cob.wrapS = cob.wrapT = THREE.RepeatWrapping; cob.colorSpace = THREE.SRGBColorSpace; cob.anisotropy = 8;
   const trot = new THREE.TextureLoader().load('img/trottoir.jpg'); trot.wrapS = trot.wrapT = THREE.RepeatWrapping; trot.colorSpace = THREE.SRGBColorSpace; trot.anisotropy = 8;
-  const U = { herb: { value: herb }, trot: { value: trot }, asph: { value: asph }, refl: { value: rt.texture }, texM: { value: new THREE.Matrix4() }, time: { value: 0 }, town: { value: 0 }, rs: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1e4, 1e4, 1e4, 1e4)) }, rw: { value: new Array(8).fill(0) }, gzr: { value: Array.from({ length: 4 }, () => new THREE.Vector4(1e4, 1e4, 0, 0)) }, cwz: { value: new THREE.Vector4(1e4, 1e4, 1e4, 1e4) }, wt: { value: [new THREE.Vector4(207, 0, 192.55, 400), ...Array.from({ length: 7 }, () => new THREE.Vector4(1e4, 1e4, 0, 0))] }, dry: { value: 0 }, pv0: { value: new THREE.Vector3(.34, .27, .185) }, pv1: { value: new THREE.Vector3(.46, .385, .28) } };
+  const pvc = new THREE.TextureLoader().load('img/ph_pave_c.jpg'), pvn = new THREE.TextureLoader().load('img/ph_pave_n.jpg'); for (const t of [pvc, pvn]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; } pvc.colorSpace = THREE.SRGBColorSpace;
+  const U = { pvc: { value: pvc }, pvn: { value: pvn }, herb: { value: herb }, trot: { value: trot }, asph: { value: asph }, refl: { value: rt.texture }, texM: { value: new THREE.Matrix4() }, time: { value: 0 }, town: { value: 0 }, rs: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1e4, 1e4, 1e4, 1e4)) }, rw: { value: new Array(8).fill(0) }, gzr: { value: Array.from({ length: 4 }, () => new THREE.Vector4(1e4, 1e4, 0, 0)) }, cwz: { value: new THREE.Vector4(1e4, 1e4, 1e4, 1e4) }, wt: { value: [new THREE.Vector4(207, 0, 192.55, 400), ...Array.from({ length: 7 }, () => new THREE.Vector4(1e4, 1e4, 0, 0))] }, dry: { value: 0 }, pv0: { value: new THREE.Vector3(.34, .27, .185) }, pv1: { value: new THREE.Vector3(.46, .385, .28) } };
   const mat = new THREE.MeshStandardMaterial({ map: cob, roughness: 0.92, metalness: 0, envMapIntensity: 0.1 });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 texM;varying vec4 vM;varying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;vM=texM*vec4(vW,1.);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D refl,asph,trot,herb;uniform float time,town,dry;uniform vec4 rs[8],gzr[4],wt[8],cwz;uniform float rw[8];uniform vec3 pv0,pv1;float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,r=b-a;return length(q-r*clamp(dot(q,r)/dot(r,r),0.,1.));}varying vec4 vM;varying vec3 vW;${NOISE}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D refl,asph,trot,herb,pvc,pvn;uniform float time,town,dry;uniform vec4 rs[8],gzr[4],wt[8],cwz;uniform float rw[8];uniform vec3 pv0,pv1;float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,r=b-a;return length(q-r*clamp(dot(q,r)/dot(r,r),0.,1.));}varying vec4 vM;varying vec3 vW;${NOISE}
       float pud,har;vec2 wn;`)
       .replace('#include <map_fragment>', `
       vec2 w=vW.xz;har=0.;for(int i=0;i<8;i++){vec2 qq=abs(w-wt[i].xy)-wt[i].zw;har=max(har,1.-smoothstep(-.05,.05,max(qq.x,qq.y)));}
@@ -118,6 +119,11 @@ export function makeGround(renderer, scene, cob) {
       float h0=dot(ca,vec3(.333)),hx=dot(texture2D(map,cu+vec2(e,0.)).rgb,vec3(.333)),hz=dot(texture2D(map,cu+vec2(0.,e*2.)).rgb,vec3(.333));
       vec2 stone=clamp(vec2(h0-hx,h0-hz)*3.2,-.8,.8);
       float gr=.78+.44*fbm(w*.55);alb*=gr*vec3(.80,.78,.76);
+      if(dry>.5){ // sol sec : vrais pavés photo avec leur normal map, teinte qui varie par zone, joints plus sombres
+        vec2 pu=w*.42;vec3 pc=texture2D(pvc,pu).rgb,pc2=texture2D(pvc,pu*.37+.31).rgb;vec3 pn=texture2D(pvn,pu).rgb*2.-1.;
+        float zn=fbm(w*.045+vec2(2.3,7.1));alb=mix(pc,pc2,.25)*mix(vec3(1.07,.99,.9),vec3(.9,.93,.98),zn)*(.82+.3*fbm(w*.3));
+        stone=clamp(vec2(pn.x,-pn.y)*.9,-.9,.9);
+      }
       vec2 rp=vec2(ns(w*3.+vec2(time*.7,0.))-.5,ns(w*3.+vec2(7.,time*.8))-.5);
       vec2 rh=vec2(ns(w*1.1+vec2(time*.5,time*.2))-.5,ns(w*1.1+vec2(9.-time*.4,time*.5))-.5)+rp*.6;
       alb=mix(alb,alb*.42,pud);alb=mix(alb,vec3(.018,.024,.026),har);
