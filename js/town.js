@@ -6,6 +6,7 @@ import { boxes, rbox, M4, rnd, canvasTex, FOG } from './world.js';
 import { OSM } from './osm.js';
 import { AB } from './abroad.js';
 import { chargeMaillage } from './silhouette.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const ABK = { alger: 'alg', tunis: 'tun', valparaiso: 'val', newyork: 'nyc', kyoto: 'kyo', cracovie: 'kra', castelrosso: 'ita' };
 // style de chaque ville, d'après les photos : couleurs d'enduit, hauteurs, toits
 const ABST = {
@@ -14,7 +15,7 @@ const ABST = {
   val: { pal: [0xd9a441, 0xc8553d, 0x4f7cac, 0x7fa36a, 0xe6c86e, 0xb86b8f, 0xe8e2d4, 0x6aa6a8, 0xd98a5a], fl: [1, 3], roof: [0x8a8f94, 0x9a9ea2, 0x7a7e82, 0x8a4a3a], rise: 2.2, pitch: .18, shop: .25, tex: () => 'fen' },
   nyc: { pal: [0xb7a48c, 0x9c6b50, 0xc9c2b6, 0x8e8a84, 0xa8794f, 0xd8d2c6, 0x7a6a5e, 0xbcae98], fl: [5, 14], flat: 1, tall: 1, shop: .6, corn: 1, tex: () => 'tow' },
   kyo: { pal: [0x5a4232, 0x4e3a2c, 0x6a4e3a, 0xd8d2c4, 0xcfc8ba, 0x5e4636], fl: [1, 2], roof: [0x3a3c40, 0x44464a, 0x34363a], rise: 2.4, pitch: .22, wood: 1, shop: .3, tex: fl => fl > 2 ? 'tow' : 'kos' },
-  ita: { pal: [0xc98a5a, 0xd9a86c, 0xb5653d, 0xe0b98a, 0xc77a4c, 0xd8b48a, 0xa8603e, 0xe6c79c, 0xcf9466], fl: [2, 4], roof: [0xa4553a, 0x9a4a32, 0xb0613f, 0x8e4a34, 0xa85e44], rise: 1.7, pitch: .14, shop: .45, corn: 1, tex: () => 'fen' },
+  ita: { pal: [0xc98a5a, 0xd9a86c, 0xb5653d, 0xe0b98a, 0xc77a4c, 0xd8b48a, 0xa8603e, 0xe6c79c, 0xcf9466], fl: [2, 5], roof: [0xa4553a, 0x9a4a32, 0xb0613f, 0x8e4a34, 0xa85e44], rise: 1.7, pitch: .14, shop: .45, corn: 1, tex: () => 'fen' },
   kra: { pal: [0xe8d6b0, 0xdcc49a, 0xefe3c8, 0xd9b98c, 0xe6cfa8, 0xc9a77e, 0xf0e6d0, 0xd8c8b0], fl: [2, 4], roof: [0x9a4a32, 0x8a3e2a, 0x7a4a3a, 0xa0583a], rise: 6, pitch: .45, shop: .4, corn: 1, tex: () => 'fen' }
 };
 const H = Math.PI / 2, V = (x, y, z) => new THREE.Vector3(x, y, z), C = (c, k) => new THREE.Color(c).multiplyScalar(k);
@@ -479,12 +480,47 @@ export function buildTown(scene, K, city = 'pontarlier') {
     // Castelrosso : façades composées d'après des photos de Sienne (Wikimedia Commons), avec relief (normal map), soubassement de travertin, tuiles canal, pavés
     if (k === 'ita' && !K.MAT.f_ita0) { const tl = (n, srgb, r = 1) => { const t = new THREE.TextureLoader().load(`img/${n}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
       for (let i = 0; i < 4; i++) K.addMat('f_ita' + i, std({ map: tl('f_ita' + i, 1), normalMap: tl('f_ita' + i + '_n'), normalScale: new THREE.Vector2(1.4, 1.4), roughness: .88 }));
+      for (const n of ['ph_jaune', 'ph_rouge', 'ph_abime', 'ph_brique', 'ph_pierre', 'ph_pave', 'ph_toit']) K.addMat(n, std({ map: tl(n + '_c', 1), normalMap: tl(n + '_n'), normalScale: new THREE.Vector2(1.3, 1.3), roughness: n === 'ph_toit' ? .8 : .9 })); K.addMat('ph_brique2', std({ map: tl('ph_brique2_c', 1), normalMap: tl('ph_brique_n'), roughness: .9 }));
       for (const n of ['soub_ita', 'tuile_ita', 'campo_ita', 'dalle_ita', 'brique_ita']) K.addMat(n, std({ map: tl(n, 1), normalMap: tl(n + '_n'), normalScale: new THREE.Vector2(1.2, 1.2), roughness: n === 'tuile_ita' ? .78 : .92 })); }
     if (fk && !K.MAT[fk]) { const t = new THREE.TextureLoader().load(`img/${fk}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; K.addMat(fk, std({ map: t, roughness: .82 })); }
     const fkt = c => new THREE.Color(0xffffff).lerp(new THREE.Color(c), k === 'alg' || k === 'tun' || k === 'kra' ? .3 : 0);
     const pv = i => S.pal[i % S.pal.length];
     // un immeuble : rez-de-chaussée, étages texturés, toiture selon la ville
-    const bld = (x0, x1, z0, z1, faces, fl, c) => {
+    // ---- Castelrosso en vrai relief : murs percés de vraies ouvertures, embrasures, appuis, linteaux, volets et menuiseries en 3D (instanciés par carreaux de 48 m)
+    const WIN = k === 'ita' ? (() => { const P = {}, T = new THREE.Matrix4(), tl = n => { const t = new THREE.TextureLoader().load(`img/${n}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+      const vol = (() => { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const x = cv.getContext('2d'); x.fillStyle = '#c8c8c8'; x.fillRect(0, 0, 64, 256); for (let y = 10; y < 246; y += 9) { x.fillStyle = '#777'; x.fillRect(6, y, 52, 3); x.fillStyle = '#fff'; x.fillRect(6, y + 3, 52, 2); } x.strokeStyle = '#555'; x.lineWidth = 6; x.strokeRect(3, 3, 58, 250); x.fillStyle = '#666'; x.fillRect(6, 124, 52, 8); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+      const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+      const D = .3, rev = (() => { const L = new THREE.PlaneGeometry(D, 1).rotateY(H).translate(-.5, 0, -D / 2), R = new THREE.PlaneGeometry(D, 1).rotateY(-H).translate(.5, 0, -D / 2), U = new THREE.PlaneGeometry(1, D).rotateX(H).translate(0, .5, -D / 2), Dn = new THREE.PlaneGeometry(1, D).rotateX(-H).translate(0, -.5, -D / 2); return mergeGeometries([L, R, U, Dn]); })();
+      const frame = mergeGeometries([box(1, .06, .07, 0, .47, -.12), box(1, .06, .07, 0, -.47, -.12), box(.06, 1, .07, -.47, 0, -.12), box(.06, 1, .07, .47, 0, -.12), box(.04, 1, .05, 0, 0, -.13), box(1, .04, .05, 0, .1, -.13)]);
+      const M = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: .85, metalness: 0 }, o));
+      const defs = { rev: [rev, M({ map: tl('ph_jaune_c'), color: 0xf2e6d2 }), 0], vit: [new THREE.PlaneGeometry(1, 1).translate(0, 0, -D + .02), M({ map: tl('ph_fenetre_c'), roughness: .35, metalness: .1, emissive: 0x18120c }), 0], vit2: [new THREE.PlaneGeometry(1, 1).translate(0, 0, -D + .02), M({ map: tl('ph_fenetre2_c'), roughness: .35, metalness: .1, emissive: 0x18120c }), 0],
+        cad: [frame, M({ roughness: .7 }), 0], app: [box(1.22, .06, .2, 0, -.5 - .03, .07), M({ map: tl('ph_pierre_c'), color: 0xe8e0d0 }), 1], lin: [box(1.3, .1, .08, 0, .5 + .05, .03), M({ map: tl('ph_pierre_c'), color: 0xe8e0d0 }), 1], vol: [box(.5, 1, .035, 0, 0, 0), M({ map: vol, roughness: .7 }), 1],
+        porte: [new THREE.PlaneGeometry(1, 1).translate(0, 0, -D + .03), M({ map: tl('ph_fenetre2_c'), color: 0x8a6a4a, roughness: .8 }), 0], bout: [new THREE.PlaneGeometry(1, 1).translate(0, 0, -D + .02), M({ map: tl('ph_fenetre_c'), color: 0xffe2b8, emissive: 0x3a2a18, roughness: .3, metalness: .2 }), 0] };
+      const add = (k, m, col) => { const e = m.elements, key = Math.floor(e[12] / 48) + ',' + Math.floor(e[14] / 48); ((P[k] ||= {})[key] ||= []).push([m.clone(), col]); };
+      return { T, add, build(grp) { let n = 0; for (const k in P) for (const key in P[k]) { const L = P[k][key], [g, mt, sh] = defs[k], im = new THREE.InstancedMesh(g, mt, L.length), c = new THREE.Color(); L.forEach(([m, cl], i) => { im.setMatrixAt(i, m); im.setColorAt(i, c.setHex(cl ?? 0xffffff)); }); im.castShadow = !!sh; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im); n += L.length; } return n; } }; })() : null;
+    const itaBld = (x0, x1, z0, z1, faces, fl) => {
+      const G = 3.6, F = 3.2, h = G + fl * F, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, Dd = z1 - z0, az = faces[0] === 'e' || faces[0] === 'w';
+      col(cx, h / 2, cz, W, h, Dd);
+      const wm = ['ph_jaune', 'ph_jaune', 'ph_rouge', 'ph_abime', 'ph_brique', 'ph_jaune'][rnd(6) | 0], tint = wm === 'ph_jaune' ? [0xffffff, 0xfff0dc, 0xffe2c4, 0xf4e8d0][rnd(4) | 0] : C(0xffffff, .92 + rnd() * .1), uo = rnd() * 7;
+      const shut = [0x3e5a3c, 0x4a6a48, 0x5a4030, 0x6a6a5e, 0x3a4a3a][rnd(5) | 0], wood = [0x5a3a24, 0x3e2a1c, 0x6a4a30][rnd(3) | 0], vid = rnd() < .5 ? 'vit' : 'vit2';
+      for (const f of ['n', 's', 'e', 'w']) { const q = face(x0, x1, z0, z1, f), L = q.L, street = faces.includes(f), sh = new THREE.Shape(); sh.moveTo(-L / 2, 0); sh.lineTo(L / 2, 0); sh.lineTo(L / 2, h); sh.lineTo(-L / 2, h); sh.closePath();
+        const ops = []; // [u, y0, w, h, sorte]
+        if (street) { const nw = Math.max(1, Math.floor((L - .6) / 2.9)); for (let j = 0; j < fl; j++) for (let i = 0; i < nw; i++) { const u = -L / 2 + L * (i + .5) / nw; ops.push([u, G + j * F + .8, 1.1, 1.9, 'f']); }
+          const ng = Math.max(1, Math.round(L / 5)); for (let i = 0; i < ng; i++) { const u = -L / 2 + L * (i + .5) / ng; ops.push(rnd() < S.shop ? [u, 0, Math.min(2.6, L / ng - .8), 2.9, 'b'] : [u, 0, 1.25, 2.55, 'p']); } }
+        for (const [u, y0, w, hh] of ops) { const p = new THREE.Path(); p.moveTo(u - w / 2, y0 + .001); p.lineTo(u - w / 2, y0 + hh); p.lineTo(u + w / 2, y0 + hh); p.lineTo(u + w / 2, y0 + .001); p.closePath(); sh.holes.push(p); }
+        const gq = new THREE.ShapeGeometry(sh), uv = gq.attributes.uv, ps = gq.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (ps.getX(i) + uo) / 2.4, ps.getY(i) / 2.4);
+        put(wm, gq, q.at(0, 0, 0), tint);
+        q.b('ph_pierre', L + .08, .7, .06, 0, 0, .03, 0xd8d0c0, 1.6); // soubassement
+        if (street) { q.b('slab', L + .1, .16, .14, 0, G - .1, .07, 0xd8ccb4); q.b('slab', L + .2, .28, .32, 0, h - .34, .16, 0xd2c6ae); q.b('slab', L + .5, .1, .55, 0, h - .1, .27, 0xcfc2a8);
+          for (const [u, y0, w, hh, t] of ops) { const m = q.at(u, y0 + hh / 2, 0).multiply(WIN.T.makeScale(w, hh, 1)); WIN.add('rev', m, tint);
+            if (t === 'f') { WIN.add(vid, m); WIN.add('cad', m, wood); WIN.add('app', m); WIN.add('lin', m); const st = rnd(); if (st < .7) { for (const sg of [-1, 1]) WIN.add('vol', q.at(u + sg * (w / 2 + .27), y0 + hh / 2, .04).multiply(WIN.T.makeScale(1.02 * w / 1.1, hh, 1)), shut); } else if (st < .9) { for (const sg of [-1, 1]) WIN.add('vol', q.at(u + sg * w / 4, y0 + hh / 2, -.06).multiply(WIN.T.makeScale(w / 1.0, hh, 1)), shut); } }
+            else if (t === 'p') { WIN.add('porte', m); WIN.add('lin', m); }
+            else { WIN.add('bout', m); WIN.add('cad', m, wood); WIN.add('lin', m); if (rnd() < .65) { const ac = [0x7a2a22, 0x2f4a36, 0xb08a4a, 0x4a3a2a, 0x8a3a1e][rnd(5) | 0]; q.b('plain', w + .4, .06, 1.2, u, hh + .35, .6, ac); q.b('plain', w + .4, .3, .04, u, hh + .05, 1.2, ac); } } } } }
+      put('plain', new THREE.BoxGeometry(W + 1.1, .12, Dd + 1.1), M4(cx, h - .02, cz), 0x4a3426); // avant-toit débordant
+      roof(x0 - .5, x1 + .5, z0 - .5, z1 + .5, h + .1, Math.min(S.rise, (az ? W : Dd) * S.pitch), C(0xffffff, .85 + rnd() * .2), az, 'ph_toit');
+      if (rnd() < .35) { const ccx = x0 + W * (.2 + rnd() * .6), ccz = z0 + Dd * (.2 + rnd() * .6); B('ph_brique', .6, 1.5, .6, ccx, h + .5, ccz, { c: 0xffffff, s: 1.2 }); B('slab', .8, .1, .8, ccx, h + 2, ccz, { c: 0x9a8a78 }); }
+    };
+    const bld = (x0, x1, z0, z1, faces, fl, c) => { if (WIN) return itaBld(x0, x1, z0, z1, faces, fl);
       const G = 3.6, F = 3.2, h = G + fl * F, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, Dd = z1 - z0, az = faces[0] === 'e' || faces[0] === 'w';
       const ita = k === 'ita', fq = ita ? 'f_ita' + (rnd() * 4 | 0) : fk; B(ita ? 'soub_ita' : 'plas', W, G, Dd, cx, 0, cz, { c: ita ? C(0xffffff, .92 + rnd() * .1) : C(c, .9), hit: 1, s: ita ? 3 : 4 }); if (fq) B(fq, W, fl * F, Dd, cx, G, cz, { c: ita ? C(0xffffff, .9 + rnd() * .14) : fkt(c), hit: 1, s: 6.4 }); else B(S.tex(fl), W, fl * F, Dd, cx, G, cz, { c, hit: 1, s: 3.2 });
       if (S.flat) { B('slab', W + .3, .55, Dd + .3, cx, h, cz, { c: C(c, .82) }); if (fl > 6) B('slab', W * .4, 3, Dd * .4, cx + W * .1, h + .5, cz, { c: 0x6a6a6a }); }
@@ -557,38 +593,45 @@ export function buildTown(scene, K, city = 'pontarlier') {
       ridge(330, -300, 330, 300, 110, 0x2f4a2a); // Higashiyama, boisé
     }
     if (k === 'ita') { // Castelrosso : le Campo en coquille, le palais communal et sa tour, le dôme rayé, la loggia, l'enceinte
-      const br = 0xe8d8cc, pi = 0xd8c8a8, L0 = 182;
+      const br = 0xf4e4d8, pi = 0xd8c8a8, L0 = 182;
       // le Campo : pavé de brique en éventail, rigoles de travertin, fontaine
-      { const gq = new THREE.PlaneGeometry(2 * L0, 2 * L0).rotateX(-H), u = gq.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * L0, u.getY(i) * L0); put('dalle_ita', gq, M4(0, .015, 0), 0xf0e2cc); const cg = new THREE.CircleGeometry(40, 48, 0, Math.PI).rotateX(-H), cu = cg.attributes.uv, cp = cg.attributes.position; for (let i = 0; i < cu.count; i++) cu.setXY(i, cp.getX(i) / 3, cp.getZ(i) / 3); put('campo_ita', cg, M4(0, .03, 30), 0xffffff); } for (let i = 0; i <= 8; i++) { const a = Math.PI + i / 8 * Math.PI; beam('slab', V(0, .05, 30), V(Math.cos(a) * 40, .05, 30 + Math.sin(a) * 40), .25, 0xd8ccb4); }
+      { const gq = new THREE.PlaneGeometry(2 * L0, 2 * L0).rotateX(-H), u = gq.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * L0 / 1.4, u.getY(i) * L0 / 1.4); put('ph_pave', gq, M4(0, .015, 0), 0xfff2e2); const cg = new THREE.CircleGeometry(40, 48, 0, Math.PI).rotateX(-H), cu = cg.attributes.uv, cp = cg.attributes.position; for (let i = 0; i < cu.count; i++) cu.setXY(i, cp.getX(i) / 1.6, cp.getZ(i) / 1.6); put('ph_brique2', cg, M4(0, .03, 30), 0xf0e0d4); } for (let i = 0; i <= 8; i++) { const a = Math.PI + i / 8 * Math.PI; beam('slab', V(0, .05, 30), V(Math.cos(a) * 40, .05, 30 + Math.sin(a) * 40), .25, 0xd8ccb4); }
       B('slab', 12, .8, 3, 0, 0, -24, { c: 0xe8e0d0, hit: 1 }); B('slab', 12, 2.2, .5, 0, .8, -25.2, { c: 0xe2d8c4 }); for (const s of [-1, 1]) B('slab', .5, 2.2, 3, s * 5.8, .8, -24, { c: 0xe2d8c4 }); B('glass', 11, .1, 2.2, 0, .55, -23.8, { c: 0x4a6a72 });
       // palais communal : rez de travertin, étages de brique, créneaux, fenêtres trilobées
-      B('ash', 46, 4.5, 16, 0, 0, 40, { c: pi, hit: 1 }); B('brique_ita', 46, 13, 16, 0, 4.5, 40, { c: br, hit: 1 }); B('brique_ita', 18, 6, 16, 0, 17.5, 40, { c: br, hit: 1 });
-      for (let i = 0; i < 23; i++) B('brique_ita', 1.1, 1.3, 16.4, -22.4 + i * 2, 17.5, 40, { c: br }); for (let i = 0; i < 9; i++) B('brique_ita', 1.1, 1.3, 16.4, -8.4 + i * 2, 23.5, 40, { c: br });
+      B('ash', 46, 4.5, 16, 0, 0, 40, { c: pi, hit: 1 }); B('ph_brique', 46, 13, 16, 0, 4.5, 40, { c: br, hit: 1 }); B('ph_brique', 18, 6, 16, 0, 17.5, 40, { c: br, hit: 1 });
+      for (let i = 0; i < 23; i++) B('ph_brique', 1.1, 1.3, 16.4, -22.4 + i * 2, 17.5, 40, { c: br }); for (let i = 0; i < 9; i++) B('ph_brique', 1.1, 1.3, 16.4, -8.4 + i * 2, 23.5, 40, { c: br });
       { const q = face(-23, 23, 32, 48, 'n'); for (let i = 0; i < 9; i++) { arch(q, 2.6, 4.2, -20 + i * 5, 0, .1, 0x241a14); arch(q, 1.8, 3, -20 + i * 5, 7, .08, 0x2a221c); arch(q, 1.8, 3, -20 + i * 5, 12, .08, 0x2a221c); } }
       // la tour : fût de brique de 62 m, loggia de pierre et créneaux en haut, cloche
-      const tx = 26.5, tz = 35.5; B('brique_ita', 7, 58, 7, tx, 0, tz, { c: br, hit: 1 }); B('ash', 8.4, 1.4, 8.4, tx, 58, tz, { c: pi, hit: 1 }); for (const [ox, oz] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]]) B('ash', 1, 4.6, 1, tx + ox, 59.4, tz + oz, { c: pi, hit: 1 });
+      const tx = 26.5, tz = 35.5; B('ph_brique', 7, 58, 7, tx, 0, tz, { c: br, hit: 1 }); B('ash', 8.4, 1.4, 8.4, tx, 58, tz, { c: pi, hit: 1 }); for (const [ox, oz] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]]) B('ash', 1, 4.6, 1, tx + ox, 59.4, tz + oz, { c: pi, hit: 1 });
       B('ash', 8.6, 1, 8.6, tx, 64, tz, { c: pi, hit: 1 }); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { B('ash', .8, 1.2, .5, tx - 3.4 + i * 1.7, 65, tz + s * 4, { c: pi }); B('ash', .5, 1.2, .8, tx + s * 4, 65, tz - 3.4 + i * 1.7, { c: pi }); }
       put('metal', new THREE.SphereGeometry(1.1, 12, 8, 0, 6.3, 0, 1.8), M4(tx, 61.4, tz), 0x6a5a3a); B('ash', 3, 3.2, 3, tx, 65, tz, { c: pi }); put('ash', new THREE.ConeGeometry(1.6, 2.4, 4), M4(tx, 69.4, tz, 0, Math.PI / 4), 0x9a8a6a);
-      // le dôme : marbre blanc et noir en bandes, façade à pignons, coupole, campanile rayé
-      const dx = -102, dz = -88, Wd = 26, Dd = 60; for (let y = 0, i = 0; y < 22; y += 1.1, i++) B('ash', Wd, 1.1, Dd, dx, y, dz, { c: i % 2 ? 0x2c2a28 : 0xece6da, hit: y === 0 });
-      roof(dx - Wd / 2, dx + Wd / 2, dz - Dd / 2, dz + Dd / 2, 22, 6, 0x6a6a68, false); cyl('ash', 7, 7, 6, dx, 22, dz - 6, 0xe8e2d6, 20); put('ash', new THREE.SphereGeometry(7, 20, 10, 0, 6.3, 0, 1.6), M4(dx, 28, dz - 6), 0x8a8a86); cyl('ash', .8, .8, 3, dx, 34.6, dz - 6, 0xe8e2d6, 8);
-      { const q = face(dx - Wd / 2, dx + Wd / 2, dz - Dd / 2, dz + Dd / 2, 's'); B('ash', Wd + 1, 30, 1.2, dx, 0, dz + Dd / 2 + .4, { c: 0xf2ece0, hit: 1 }); for (const u of [-8, 0, 8]) arch(q, u ? 3.4 : 4.4, u ? 7 : 9, u, 0, 1.1, 0x2a221c); put('glass', new THREE.CircleGeometry(3.4, 24), q.at(0, 18, 1.12), 0x4a3a5a);
-        for (const u of [-9, 0, 9]) put('ash', new THREE.CylinderGeometry(.01, 5, 6, 3, 1), q.at(u, 33, 1).multiply(new THREE.Matrix4().makeRotationZ(0).makeScale(1, 1, .15)), 0xf2ece0); }
-      for (let i = 0; i < 6; i++) B('ash', Wd + 4 - i * .1, .22, 1, dx, .22 * i, dz + Dd / 2 + 6.5 - i, { c: 0xe6dece, hit: i === 0 }); B('ash', Wd + 4, 1.32, 5, dx, 0, dz + Dd / 2 + 3, { c: 0xe6dece, hit: 1 });
-      for (let y = 0, i = 0; y < 46; y += 1.6, i++) B('ash', 7, 1.6, 7, dx + 20, y, dz + 16, { c: i % 2 ? 0x2c2a28 : 0xece6da, hit: y === 0 }); put('ash', new THREE.ConeGeometry(4.6, 7, 4), M4(dx + 20, 49.5, dz + 16, 0, Math.PI / 4), 0x7a7a76); B('ash', 7.4, 1, 7.4, dx + 20, 46, dz + 16, { c: 0xece6da });
-      boxes.push({ x0: dx + 16.5, x1: dx + 23.5, y0: 0, y1: 46, z0: dz + 12.5, z1: dz + 19.5 });
+      // le dôme sur sa colline : terrasse de pierre de 4 m, grand escalier, marbre blanc et noir en bandes, coupole, campanile rayé
+      const dx = -102, dz = -88, Wd = 26, Dd = 60, Y = 4;
+      B('ph_pierre', 66, Y, 72, dx, 0, dz - 1, { c: 0xe8dccb, hit: 1, s: 2.4 }); B('slab', 66.6, .3, 72.6, dx, Y - .3, dz - 1, { c: 0xd8ccb4 });
+      for (let i = 0; i < 12; i++) B('slab', 30, Y - i * Y / 12, 1, dx, 0, dz + 35 + .5 + i, { c: i % 2 ? 0xe2d8c4 : 0xd8cdb6, hit: 1 }); // grand escalier
+      for (const sx of [-1, 1]) { B('ph_pierre', 1.2, Y + 1, 12, dx + sx * 15.6, 0, dz + 41, { c: 0xe8dccb, hit: 1, s: 2.4 }); B('slab', 1.5, .25, 12.3, dx + sx * 15.6, Y + 1, dz + 41, { c: 0xd8ccb4 }); }
+      for (const [ax, az2, L2, rot] of [[dx, dz - 37, 66, 0], [dx - 33, dz - 1, 72, 1], [dx + 33, dz - 1, 72, 1]]) B('slab', rot ? .5 : L2, 1, rot ? L2 : .5, ax, Y, az2, { c: 0xd8ccb4, hit: 1 }); // parapets
+      B('slab', 20, 1, .5, dx - 23, Y, dz + 35, { c: 0xd8ccb4, hit: 1 }); B('slab', 20, 1, .5, dx + 23, Y, dz + 35, { c: 0xd8ccb4, hit: 1 });
+      for (let y = 0, i = 0; y < 22; y += 1.1, i++) B('ash', Wd, 1.1, Dd, dx, Y + y, dz, { c: i % 2 ? 0x2c2a28 : 0xece6da });
+      boxes.push({ x0: dx - Wd / 2, x1: dx + Wd / 2, y0: Y, y1: Y + 22, z0: dz - Dd / 2, z1: dz + Dd / 2 });
+      roof(dx - Wd / 2, dx + Wd / 2, dz - Dd / 2, dz + Dd / 2, Y + 22, 6, 0x6a6a68, false); cyl('ash', 7, 7, 6, dx, Y + 22, dz - 6, 0xe8e2d6, 20); put('ash', new THREE.SphereGeometry(7, 20, 10, 0, 6.3, 0, 1.6), M4(dx, Y + 28, dz - 6), 0x8a8a86); cyl('ash', .8, .8, 3, dx, Y + 34.6, dz - 6, 0xe8e2d6, 8);
+      { const q = face(dx - Wd / 2, dx + Wd / 2, dz - Dd / 2, dz + Dd / 2, 's'); B('ash', Wd + 1, 30, 1.2, dx, Y, dz + Dd / 2 + .4, { c: 0xf6f0e4, hit: 1 }); for (let y = 2, i2 = 0; y < 29; y += 2.4, i2++) if (i2 % 2) B('plain', Wd + 1.1, .45, .1, dx, Y + y, dz + Dd / 2 + 1.03, { c: 0x2c2a28 });
+        for (const u of [-8, 0, 8]) arch(q, u ? 3.4 : 4.4, u ? 7 : 9, u, Y, 1.1, 0x2a221c); put('glass', new THREE.CircleGeometry(3.4, 32), q.at(0, Y + 18, 1.12), 0x2a2430); put('slab', new THREE.TorusGeometry(3.5, .3, 6, 32), q.at(0, Y + 18, 1.15), 0xf2ece0);
+        for (const u of [-9, 0, 9]) put('ash', new THREE.CylinderGeometry(.01, 5, 6, 3, 1), q.at(u, Y + 33, 1).multiply(new THREE.Matrix4().makeScale(1, 1, .15)), 0xf2ece0); }
+      for (let y = 0, i = 0; y < 46; y += 1.6, i++) B('ash', 7, 1.6, 7, dx + 20, Y + y, dz + 16, { c: i % 2 ? 0x2c2a28 : 0xece6da }); put('ash', new THREE.ConeGeometry(4.6, 7, 4), M4(dx + 20, Y + 49.5, dz + 16, 0, Math.PI / 4), 0x7a7a76); B('ash', 7.4, 1, 7.4, dx + 20, Y + 46, dz + 16, { c: 0xece6da });
+      boxes.push({ x0: dx + 16.5, x1: dx + 23.5, y0: Y, y1: Y + 46, z0: dz + 12.5, z1: dz + 19.5 });
       // la loggia des marchands : arcades ouvertes, toit en terrasse où l'on peut monter par l'escalier extérieur
       const lx = 91, lz = -80; for (const ox of [-9, -3, 3, 9]) for (const oz of [-6, 6]) B('ash', 1.2, 6, 1.2, lx + ox, 0, lz + oz, { c: pi, hit: 1 }); B('ash', 20, 1.2, 14, lx, 6, lz, { c: pi, hit: 1 }); for (let i = 0; i < 10; i++) B('ash', .6, 1, .6, lx - 9.5 + i * 2.1, 7.2, lz - 6.8, { c: pi });
       for (let i = 0; i < 15; i++) B('ash', 2.2, .4, .8, lx + 11.5, i * .4, lz + 6 - i * .8, { c: 0xd2c2a2, hit: 1 });
       // l'enceinte : courtine crénelée tout autour, porte à tour carrée au sud
-      const E = 180; for (const [cx, cz, w, d] of [[0, -E, 2 * E, 2.4], [0, E, 2 * E, 2.4], [-E, 0, 2.4, 2 * E], [E, 0, 2.4, 2 * E]]) { if (cz === E) { for (const s of [-1, 1]) B('brique_ita', E - 9, 11, d, s * (E + 9) / 2, 0, cz, { c: 0xd8c8bc, hit: 1 }); } else B('brique_ita', w, 11, d, cx, 0, cz, { c: 0xd8c8bc, hit: 1 }); }
-      B('brique_ita', 18, 20, 8, 0, 0, E + 1, { c: 0xd8c8bc }); { const q = face(-9, 9, E - 3, E + 5, 'n'); arch(q, 6, 9, 0, 0, .1, 0x1a1410); } for (let i = 0; i < 8; i++) B('brique_ita', 1.2, 1.4, 8.4, -8.4 + i * 2.4, 20, E + 1, { c: 0xd8c8bc });
+      const E = 180; for (const [cx, cz, w, d] of [[0, -E, 2 * E, 2.4], [0, E, 2 * E, 2.4], [-E, 0, 2.4, 2 * E], [E, 0, 2.4, 2 * E]]) { if (cz === E) { for (const s of [-1, 1]) B('ph_brique', E - 9, 11, d, s * (E + 9) / 2, 0, cz, { c: 0xd8c8bc, hit: 1 }); } else B('ph_brique', w, 11, d, cx, 0, cz, { c: 0xd8c8bc, hit: 1 }); }
+      B('ph_brique', 18, 20, 8, 0, 0, E + 1, { c: 0xd8c8bc }); { const q = face(-9, 9, E - 3, E + 5, 'n'); arch(q, 6, 9, 0, 0, .1, 0x1a1410); } for (let i = 0; i < 8; i++) B('ph_brique', 1.2, 1.4, 8.4, -8.4 + i * 2.4, 20, E + 1, { c: 0xd8c8bc });
       for (const s of [-1, 1]) boxes.push({ x0: s > 0 ? 3 : -9, x1: s > 0 ? 9 : -3, y0: 0, y1: 20, z0: E - 3, z1: E + 5 });
       // les puits, les cyprès et les jardins derrière les murs
       for (const [x, z] of [[-60, 100], [70, 40], [-40, -120], [120, 120]]) { cyl('ash', 1.2, 1.2, 1, x, 0, z, 0xd2c6ae, 14); B('metal', .1, 2.2, 2.6, x, 1, z, { c: 0x2a2a2a }); }
       for (let i = 0; i < 18; i++) put('plain', new THREE.ConeGeometry(.9, 9, 8), M4(-150 + (i % 6) * 6, 4.5, 150 + (i / 6 | 0) * 6), 0x2f4a2a);
       ridge(-300, -330, 300, -330, 80, 0x6a7a48, [0xd9a86c, 0xc98a5a, 0xe6c79c]); ridge(330, 300, 330, -300, 60, 0x5a6a3e); ridge(-330, 300, -330, -300, 70, 0x62723f);
-      pts.node = D.pts.node;
+      pts.node = D.pts.node; WIN.build(g);
     }
     if (k === 'kra') { // le Rynek : les Sukiennice au milieu, Notre-Dame (Mariacki) à l'angle
       const x = -85, z = 20, c0 = 0xe2c89c; B('ash', 16, 11, 100, x, 0, z, { c: c0, hit: 1 }); roof(x - 8, x + 8, z - 50, z + 50, 11, 5, 0x9a4a32, true); for (const f of ['e', 'w']) { const q = face(x - 8, x + 8, z - 50, z + 50, f); for (let i = 0; i < 17; i++) arch(q, 3.6, 5, -48 + i * 6, 0, .1, 0x2a2018); }

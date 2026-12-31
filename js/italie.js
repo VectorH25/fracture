@@ -26,9 +26,9 @@ export function castelrosso() {
   const q = 6; cut(-L, -q, -L, -q, 1); cut(q, L, -L, -q, 1); cut(-L, -q, q, L, 1); cut(q, L, q, L, 1);
   return {
     lim: [-L - 8, L + 8, -L - 8, L + 8], houses, water: [], lm: { campo: [0, 0], duomo: [-102, -80], porta: [0, 172] },
-    pts: { start: [0, 158], hold: [0, -6], reach: [-102, -40],
-      rush: [[0, -20, 'le Campo'], [-102, -44, 'le parvis du dôme'], [91, -80, 'la loggia des marchands']],
-      crates: [[-30, -24], [24, -26], [-98, -40], [88, -78], [0, 140]], boss: [[-150, 150], [150, 150], [150, -150], [-150, -150]], ride: [],
-      med: [[-34, 20], [34, 20], [-110, -40], [92, -70], [6, 120]], node: [[0, -8], [-102, -44], [91, -80]] }
+    pts: { start: [0, 158], hold: [0, -6], reach: [-102, -34],
+      rush: [[0, -20, 'le Campo'], [-102, -36, 'le pied du grand escalier du dôme'], [91, -80, 'la loggia des marchands']],
+      crates: [[-30, -24], [24, -26], [-96, -36], [88, -78], [0, 140]], boss: [[-150, 150], [150, 150], [150, -150], [-150, -150]], ride: [],
+      med: [[-34, 20], [34, 20], [-112, -36], [92, -70], [6, 120]], node: [[0, -8], [-102, -36], [91, -80]] }
   };
 }

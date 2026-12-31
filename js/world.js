@@ -153,11 +153,14 @@ export function makeGround(renderer, scene, cob) {
   return {
     mesh, U,
     size(w, h) { rt.setSize(Math.max(64, w | 0), Math.max(64, h | 0)); },
+    k: 0, far: 150, every: 2,
     render(main, time) {
-      U.time.value = time; main.updateMatrixWorld(); const e = main.matrixWorld.elements;
+      U.time.value = time; // reflets : rien à refléter sur un sol sec ; sinon une image sur deux, et seulement le décor proche
+      if (U.dry && U.dry.value > .5) return; if (!this.every) return; if ((this.k = (this.k + 1) % this.every) && this.done) return; this.done = 1;
+      main.updateMatrixWorld(); const e = main.matrixWorld.elements;
       d.set(-e[8], -e[9], -e[10]); up.set(e[4], -e[5], e[6]);
       cam.position.set(e[12], -e[13], e[14]); t.set(e[12] + d.x, -e[13] - d.y, e[14] + d.z); cam.up.copy(up); cam.lookAt(t);
-      cam.projectionMatrix.copy(main.projectionMatrix); cam.projectionMatrixInverse.copy(main.projectionMatrixInverse); cam.updateMatrixWorld();
+      cam.fov = main.fov; cam.aspect = main.aspect; cam.near = main.near; cam.far = Math.min(main.far, this.far); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
       U.texM.value.copy(bias).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
       mesh.visible = false; const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
       renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null);
@@ -371,8 +374,8 @@ export async function buildWorld(scene) {
   const halo = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 7, 40, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float t;void main(){float a=pow(1.-u.y,3.)*(.45+.15*sin(t*3.));gl_FragColor=vec4(vec3(.75,.95,1.)*a,a);}' })); halo.position.set(P.checkpoint[0], 3.5, P.checkpoint[1]); halo.visible = false; scene.add(halo);
 
   // la boîte à outils ressert pour les autres cartes
-  const flush = (g, cut = 32) => { // par tronçons, pour ne dessiner que ce qui est dans le champ
-    for (const k in bag) { const parts = {}; for (const e of bag[k]) { e.g.computeBoundingBox(); const c = e.g.boundingBox.getCenter(new THREE.Vector3()); if (e.m) c.applyMatrix4(e.m); (parts[Math.floor(c.z / cut)] ||= []).push(e); } for (const p of Object.values(parts)) { const m = new THREE.Mesh(merge(p), MAT[k]); m.castShadow = k !== 'win' && k !== 'lit' && k !== 'sign'; m.receiveShadow = true; g.add(m); } bag[k].length = 0; }
+  const flush = (g, cut = 48) => { // par carreaux de 48 m, pour ne dessiner que ce qui est dans le champ
+    for (const k in bag) { const parts = {}; for (const e of bag[k]) { e.g.computeBoundingBox(); const c = e.g.boundingBox.getCenter(new THREE.Vector3()); if (e.m) c.applyMatrix4(e.m); (parts[Math.floor(c.x / cut) + ',' + Math.floor(c.z / cut)] ||= []).push(e); } for (const p of Object.values(parts)) { const m = new THREE.Mesh(merge(p), MAT[k]); m.castShadow = k !== 'win' && k !== 'lit' && k !== 'sign'; m.receiveShadow = true; g.add(m); } bag[k].length = 0; }
   };
   // maison ouverte où l'on peut s'abriter : murs percés d'une porte et de fenêtres, toit plat, mobilier
   const hut = (x, z, w, d, o = {}) => {
