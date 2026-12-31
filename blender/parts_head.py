@@ -2,6 +2,7 @@
 # arcades de boutique, porte cochère, balcon filant, toit de tuiles, lucarnes en zinc, cheminées rouges.
 # Blender : X = largeur (22,8 m), Y = profondeur (11,4 m), Z = hauteur. Façade principale vers -Y (devient +Z en glTF).
 import bpy, bmesh, math, os
+LITE = __import__('os').environ.get('LITE') == '1'
 from mathutils import Vector, Matrix
 
 import os as _o
@@ -49,6 +50,8 @@ M = {
     'fer': mat('metal_fer', col=srgb(0x1c1c1e), rough=.6, metal=.5),
     'verre': mat('verre', col=srgb(0x1d2328), rough=.25, metal=0.),
 }
+if LITE:   # version allégée : volets en couleur unie (fusionnés avec le fer et le verre), cheminées en pierre : deux appels de dessin de moins par type
+    M['volet'] = mat('volet_uni', col=srgb(0x3e5c42), rough=.8)   # teinte moyenne de la texture des volets verts
 # densité de texture (mètres par répétition)
 REP = {'enduit': 3., 'pierre': 2., 'tuile': 2.4, 'brique': 1.2, 'volet': None}
 
@@ -56,6 +59,7 @@ parts = {k: [] for k in M}
 
 def box(m, sx, sy, sz, x, y, z, rz=0.):
     """boîte de taille sx,sy,sz posée : centre x,y ; base z"""
+    if LITE and m == 'brique': m = 'pierre'
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
     bmesh.ops.scale(bm, vec=(sx, sy, sz), verts=bm.verts)
     bmesh.ops.translate(bm, vec=(0, 0, sz / 2), verts=bm.verts)
@@ -75,6 +79,7 @@ def poly_prism(m, pts, depth, y0):
     parts[m].append(bm); return bm
 
 def arc_ring(m, cx, z0, r, t, depth, y0, seg=12):
+    if LITE: seg = min(seg, 6)   # version allégée : archivolte à 6 voussoirs
     """archivolte : demi-anneau de rayon intérieur r, épaisseur t"""
     pts = [(cx + (r + t) * math.cos(math.pi * i / seg), z0 + (r + t) * math.sin(math.pi * i / seg)) for i in range(seg + 1)]
     pts += [(cx + r * math.cos(math.pi * i / seg), z0 + r * math.sin(math.pi * i / seg)) for i in range(seg, -1, -1)]
@@ -86,6 +91,7 @@ def arc_ring(m, cx, z0, r, t, depth, y0, seg=12):
         poly_prism(m, q, depth, y0)
 
 def arch_glass(m, cx, z0, zs, r, y0, seg=12):
+    if LITE: seg = min(seg, 6)
     """vitrine cintrée : rectangle + demi-disque"""
     pts = [(cx - r, z0), (cx + r, z0)] + [(cx + r * math.cos(math.pi * i / seg), zs + r * math.sin(math.pi * i / seg)) for i in range(seg + 1)]
     poly_prism(m, pts, .04, y0)
@@ -110,9 +116,12 @@ for fy, s in ((FY, -1), (-FY, 1)):
 for sx in (-1, 1):
     for sy in (-1, 1):
         z, k = .62, 0
+        if LITE and sy > 0:   # version allégée : arêtes arrière en bande continue
+            box('pierre', .5, .07, H - 1.1, sx * (W / 2 - .25), sy * (D / 2 + .035), .62); box('pierre', .07, .5, H - 1.1, sx * (W / 2 + .035), sy * (D / 2 - .25), .62); continue
         while z < H - .5:
             lw = .62 if k % 2 == 0 else .36
-            box('pierre', lw, .07, .52, sx * (W / 2 - lw / 2), sy * (D / 2 + .035), z)
-            box('pierre', .07, lw, .52, sx * (W / 2 + .035), sy * (D / 2 - lw / 2), z)
+            if not LITE or k % 2 == 0:   # version allégée : seulement les blocs longs, un sur deux
+                box('pierre', lw, .07, .52, sx * (W / 2 - lw / 2), sy * (D / 2 + .035), z)
+                box('pierre', .07, lw, .52, sx * (W / 2 + .035), sy * (D / 2 - lw / 2), z)
             z += .58; k += 1
 

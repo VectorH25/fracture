@@ -15,6 +15,6 @@ for i in range(na):
     arc_ring('pierre', -W / 2 + .7 + aw * (i + .5), zl + 1.9, aw / 2 - .1, .16, .12, FY - .48, 8)
 box('pierre', W - 1.0, .3, .5, 0, FY - .5, zl + 1.9 + aw / 2)
 box('fer', W - 1.4, .04, .04, 0, FY - .62, zl + 1.0); xx = -W / 2 + .8
-while xx < W / 2 - .7: box('fer', .025, .025, .85, xx, FY - .62, zl + .15); xx += .12
+while xx < W / 2 - .7: box('fer', .025, .025, .85, xx, FY - .62, zl + .15); xx += (.24 if LITE else .12)
 shop_arch(-W / 2 + 2.0, 2.4); door(W / 2 - 1.3, 1.1)
 sides()

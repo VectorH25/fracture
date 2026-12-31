@@ -6,7 +6,7 @@ for x in (-W / 2 + 2.0, W / 2 - 2.0): box('verre', 1.9, .04, 2.3, x, FY - .07, .
 # étage noble : balcon filant sur consoles, fenêtres à fronton
 box('pierre', W - .8, .7, .16, 0, FY - .35, G - .02)
 box('fer', W - .8, .04, .05, 0, FY - .68, G + 1.05); xx = -W / 2 + .5
-while xx < W / 2 - .4: box('fer', .025, .025, .9, xx, FY - .68, G + .14); xx += .12
+while xx < W / 2 - .4: box('fer', .025, .025, .9, xx, FY - .68, G + .14); xx += (.24 if LITE else .12)
 for k in range(NF):
     z = G + k * F + .7
     for i in range(NB):

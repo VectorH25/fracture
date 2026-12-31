@@ -64,6 +64,10 @@ function fusionneUnies(sc) {
   for (const o of L) o.parent.remove(o); sc.add(m); sc.updateMatrixWorld(true);
 }
 
+// paquets lointains masqués : au-delà de ~230 m le brouillard les efface de toute façon, autant ne pas les dessiner
+const LOINS = [], _c = new THREE.Vector3();
+window.__glbCull = cam => { for (const im of LOINS) { const b = im.boundingSphere; if (!im.parent) continue; _c.copy(b.center); im.visible = cam.position.distanceTo(_c) - b.radius < 230; } };
+
 function charge(src) {
   return cache[src] ||= import(src).then(mod => new Promise((ok, ko) => {
     const t = atob(mod.default), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i);
@@ -101,7 +105,7 @@ export async function poseModeles(group, liste) {
           P.forEach((e, i) => { im.setMatrixAt(i, tm.multiplyMatrices(poses.get(e), o.matrixWorld)); if (teint) im.setColorAt(i, teinte(e.tint)); else if (brut) im.setColorAt(i, new THREE.Color(e.c2 ?? 0xffffff)); });
           im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
           im.castShadow = M.ombre !== 0 && /enduit|tuile/i.test(nm); /* seuls les murs et le toit portent ombre : les détails n'alourdissent pas la passe d'ombre */
-          im.receiveShadow = true; im.computeBoundingSphere(); im.userData.glb = k; group.add(im);
+          im.receiveShadow = true; im.computeBoundingSphere(); im.userData.glb = k; group.add(im); if (groupes.length > 1) LOINS.push(im);
         }
       });
     } catch (err) { console.error('[kitglb] modèle', k, err); }

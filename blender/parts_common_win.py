@@ -6,7 +6,8 @@ def window(x, z, fy, s, shutters=True, wh=1.75):
     box('fer', ww, .05, .05, x, fy + s * .045, z + wh * .62)
     box('pierre', ww + .3, .1, .14, x, fy + s * .06, z - .12)
     box('pierre', ww + .34, .1, .18, x, fy + s * .05, z + wh)
-    for sx in (-1, 1): box('pierre', .17, .09, wh, x + sx * (ww / 2 + .085), fy + s * .045, z)
+    if not LITE:
+        for sx in (-1, 1): box('pierre', .17, .09, wh, x + sx * (ww / 2 + .085), fy + s * .045, z)
     if shutters:
         for sx in (-1, 1): box('volet', .5, .05, wh + .05, x + sx * (ww / 2 + .17 + .25), fy + s * .03, z - .02)
 def shop_arch(x, aw):
