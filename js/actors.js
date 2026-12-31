@@ -117,6 +117,12 @@ export class ViewModel {
     this.aim = 0; this.rec = 0; this.bob = 0; this.sw = { x: 0, y: 0 }; this.ft = 0; this.spr = 0; this.up = 1; this.set('fa'); g.rotation.order = 'YXZ';
     // fusil d'assaut : modèle 3D détaillé (FN SCAR) tenu par de vrais gants articulés, à la place des blocs dessinés
     import('./d_vm_scar.js').then(m => { const t = atob(m.default), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); new GLTFLoader().parse(a.buffer, '', gl => { const c = this.guns.fa; if (!c) return; const P = {}; gl.scene.traverse(o => { if (o.isMesh) { P[o.name] = o; o.frustumCulled = false; if (o.material) o.material.envMapIntensity = .9; } });
+      // vraies matières : métal et polymère du fusil, cuir et tissu des gants, toile du treillis
+      const TL = new THREE.TextureLoader(), tx = (n, srgb) => { const t = TL.load(`img/${n}.jpg`); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+      const scar = new THREE.MeshStandardMaterial({ map: tx('vm_scar_c', 1), normalMap: tx('vm_scar_n'), roughnessMap: tx('vm_scar_r'), metalnessMap: tx('vm_scar_r'), roughness: 1, metalness: 1, envMapIntensity: 1 });
+      const gant = new THREE.MeshStandardMaterial({ map: tx('vm_gant_c', 1), normalMap: tx('vm_gant_n'), roughnessMap: tx('vm_gant_r'), roughness: 1, metalness: 0, envMapIntensity: .6 });
+      const corps = new THREE.MeshStandardMaterial({ map: tx('vm_corps_c', 1), normalMap: tx('vm_corps_n'), roughness: .9, metalness: 0, envMapIntensity: .5 });
+      for (const [k, m] of [['arme', scar], ['chargeur', scar], ['gant_g', gant], ['gant_d', gant], ['manche_g', corps], ['manche_d', corps]]) if (P[k]) P[k].material = m;
       const q = new THREE.Group(), base = [0, c.sy, c.sz + .16]; c.off = [c.off[0] + .02, c.off[1] - .02, c.off[2] - .1]; c.yaw = .1; q.position.set(...base); c.grp.children.forEach(ch => ch.visible = false); c.grp.add(q);
       for (const k of ['arme', 'gant_d', 'manche_d']) if (P[k]) q.add(P[k]);
       const L = c.scarL = new THREE.Group(), lq = new THREE.Group(); lq.position.set(...base); L.add(lq); for (const k of ['gant_g', 'manche_g']) if (P[k]) lq.add(P[k]); c.grp.add(L);
