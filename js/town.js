@@ -611,6 +611,21 @@ export function buildTown(scene, K, city = 'pontarlier') {
       const ita = k === 'ita', fq = ita ? 'f_ita' + (rnd() * 4 | 0) : fk; B(ita ? 'soub_ita' : 'plas', W, G, Dd, cx, 0, cz, { c: ita ? C(0xffffff, .92 + rnd() * .1) : C(c, .9), hit: 1, s: ita ? 3 : 4 }); if (fq) B(fq, W, fl * F, Dd, cx, G, cz, { c: ita ? C(0xffffff, .9 + rnd() * .14) : fkt(c), hit: 1, s: 6.4 }); else B(S.tex(fl), W, fl * F, Dd, cx, G, cz, { c, hit: 1, s: 3.2 });
       if (S.flat) { B('slab', W + .3, .55, Dd + .3, cx, h, cz, { c: C(c, .82) }); if (fl > 6) B('slab', W * .4, 3, Dd * .4, cx + W * .1, h + .5, cz, { c: 0x6a6a6a }); }
       else if (ita) roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), C(0xffffff, .82 + rnd() * .22), az, 'tuile_ita'); else roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), S.roof[rnd(S.roof.length) | 0], az);
+      if (k === 'nyc') { /* New York : façades côté rue en modules 3D par travée et par étage ; générateur isolé, volumes et collisions inchangés */
+        let sd = (Math.abs(Math.round(x0 * 9.1 + z0 * 4.7 + fl * 3)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; hr(); hr(); const r = hr(); /* les premiers tirages d'une petite graine sont biaisés : on les écarte */
+        const st = fl >= 10 ? (r < .5 ? 'nyL' : 'nyG') : (r < .42 ? 'nyB' : r < .74 ? 'nyW' : 'nyL'), sec0 = st === 'nyB' && hr() < .65; let sec = sec0;
+        const ST = [0x2c4a3a, 0x5a2626, 0x23324a, 0x3a3a3a, 0x6a5a3a, 0x4a2a3a];
+        const OCC = bld.occ ||= D.houses.map(h => [h[0], h[1], h[2], h[3]]).concat(boxes.filter(b => b.y0 < 2).map(b => [b.x0, b.x1, b.z0, b.z1])), [LX0, LX1, LZ0, LZ1] = D.lim;
+        const libre = (px, pz) => px > LX0 && px < LX1 && pz > LZ0 && pz < LZ1 && !OCC.some(r => px > r[0] + .05 && px < r[1] - .05 && pz > r[2] + .05 && pz < r[3] - .05); /* travée visible : rien de bâti juste devant */
+        for (const f of ['n', 's', 'e', 'w']) { const L = f === 'e' || f === 'w' ? Dd : W, nb = Math.max(1, Math.round(L / 3)), bw = L / nb; let fe = -9;
+          const vu = i => { const a = (f === 'e' || f === 'w' ? z0 : x0) + (i + .5) * bw; return f === 's' ? libre(a, z1 + 1.2) : f === 'n' ? libre(a, z0 - 1.2) : f === 'e' ? libre(x1 + 1.2, a) : libre(x0 - 1.2, a); };
+          const slot = (i, y, hh, kk, o = {}) => { const a0 = (f === 'e' || f === 'w' ? z0 : x0) + i * bw, a1 = a0 + bw;
+            GLBS.push(Object.assign(f === 's' ? { x0: a0, x1: a1, z0: z1, z1: z1 + .6 } : f === 'n' ? { x0: a0, x1: a1, z0: z0 - .6, z1: z0 } : f === 'e' ? { x0: x1, x1: x1 + .6, z0: a0, z1: a1 } : { x0: x0 - .6, x1: x0, z0: a0, z1: a1 }, { k: kk, y, h: hh, face: f, tint: c }, o)); };
+          if (sec && nb >= 3 && vu(Math.floor(nb / 2)) && vu(Math.floor(nb / 2) - 1)) { fe = Math.floor(nb / 2) - 1; sec = false; } /* un escalier de secours, sur la première façade visible */
+          for (let i = 0; i < nb; i++) { if (!vu(i)) continue; slot(i, 0, G, 'nyS'); if (hr() < .34) slot(i, 0, G, 'nyA', { c2: ST[hr() * ST.length | 0] });
+            for (let j = 0; j < fl; j++) { slot(i, G + j * F, F, st); if (j >= 1 && (i === fe || i === fe + 1)) slot(i, G + j * F, F, 'nyF'); }
+            slot(i, h - .5, st === 'nyG' ? 1.2 : 1.1, st === 'nyG' ? 'nyK' : 'nyC'); } }
+        K.mute = 1; }
       for (const f of faces) { const q = face(x0, x1, z0, z1, f), L = q.L, n = Math.max(1, Math.round(L / 5));
         if (S.wood) { q.b('kos', L - .4, 2.6, .08, 0, .2, .04, C(c, 1.2)); q.b('slab', L, .18, .9, 0, G - .2, .45, 0x3a3c40); kyoto(q, L, h, G, F, fl, n); }
         else for (let i = 0; i < n; i++) { const u = -L / 2 + L * (i + .5) / n; if (ita) { const sw = Math.min(2.6, L / n - .6); // boutique ou porte à la toscane : encadrement de pierre, menuiserie de bois, store de toile
@@ -625,6 +640,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
         if (S.corn) q.b('slab', L, .6, .5, 0, h - .6, .25, C(c, .8));
         if (MED) medit(q, L, h, G, F, S, c, n);
       }
+      K.mute = 0;
     };
     const P = S.pal; let n = 0;
     for (const [x0, x1, z0, z1, fs, flo] of D.houses) { if (boxes.some(b => b.y0 < 2 && x0 < b.x1 - .05 && x1 > b.x0 + .05 && z0 < b.z1 - .05 && z1 > b.z0 + .05)) continue;

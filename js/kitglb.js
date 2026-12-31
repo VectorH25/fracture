@@ -16,6 +16,16 @@ const MODELES = {
   pE: { src: './d_b_pABC.js', scene: 4, w: 6.5, d: 14.4, h: 13.05 },   // maison étroite, 3 étages
   pF: { src: './d_b_pABC.js', scene: 5, w: 10, d: 14.4, h: 10 },       // façade à pans de pierre de taille, 2 étages
   pG: { src: './d_b_pABC.js', scene: 6, w: 10, d: 14.4, h: 10 },       // immeuble d'angle, 2 étages
+  // New York : modules de façade par travée et par étage (empilés sur les façades côté rue), découpés par cellules de 130 m pour que les instances hors champ ne soient pas dessinées
+  nyL: { src: './d_b_nyc.js', scene: 'nyL', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // pierre calcaire claire
+  nyB: { src: './d_b_nyc.js', scene: 'nyB', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // brique rouge, linteaux de pierre
+  nyW: { src: './d_b_nyc.js', scene: 'nyW', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // brownstone
+  nyG: { src: './d_b_nyc.js', scene: 'nyG', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // mur-rideau de verre sombre
+  nyS: { src: './d_b_nyc.js', scene: 'nyS', w: 3, d: .6, h: 3.6, cell: 130, ombre: 0 },   // rez-de-chaussée commercial
+  nyA: { src: './d_b_nyc.js', scene: 'nyA', w: 3, d: .6, h: 3.6, cell: 130, ombre: 0 },   // auvent
+  nyF: { src: './d_b_nyc.js', scene: 'nyF', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // escalier de secours
+  nyC: { src: './d_b_nyc.js', scene: 'nyC', w: 3, d: .6, h: 1.1, cell: 130, ombre: 0 },   // corniche de pierre
+  nyK: { src: './d_b_nyc.js', scene: 'nyK', w: 3, d: .6, h: 1.2, cell: 130, ombre: 0 },   // couronnement de tour de verre
   iM1: { src: './d_b_iABC.js', scene: 0, w: 10, d: 8.6, h: 10 },       // Castelrosso : maison à arcades, 2 étages
   iM2: { src: './d_b_iABC.js', scene: 1, w: 10, d: 8.6, h: 13.2 },     // palazzo à bossage, étage noble à balcon filant
   iM3: { src: './d_b_iABC.js', scene: 2, w: 10, d: 8.6, h: 16.4 },     // immeuble haut à arcades et balcons de pierre
@@ -49,7 +59,7 @@ function charge(src) {
 function pose(e, M) {
   const along = e.face === 'e' || e.face === 'w', L = along ? e.z1 - e.z0 : e.x1 - e.x0, P = along ? e.x1 - e.x0 : e.z1 - e.z0;
   const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[e.face] ?? 0);
-  return new THREE.Matrix4().compose(new THREE.Vector3((e.x0 + e.x1) / 2, 0, (e.z0 + e.z1) / 2), q, new THREE.Vector3(L / M.w, e.h / M.h, P / M.d));
+  return new THREE.Matrix4().compose(new THREE.Vector3((e.x0 + e.x1) / 2, e.y || 0, (e.z0 + e.z1) / 2), q, new THREE.Vector3(L / M.w, e.h / M.h, P / M.d));
 }
 
 // teinte d'enduit propre à chaque immeuble, tirée de la couleur prévue par le plan (douce : la texture est déjà rosée)
@@ -61,15 +71,18 @@ export async function poseModeles(group, liste) {
   for (const [k, L] of Object.entries(parType)) {
     const M = MODELES[k];
     try {
-      const sc = (await charge(M.src))[M.scene]; sc.updateMatrixWorld(true);
-      const mats = L.map(e => pose(e, M)), tm = new THREE.Matrix4();
-      sc.traverse(o => {
-        if (!o.isMesh) return;
-        const im = new THREE.InstancedMesh(o.geometry, o.material, L.length), teint = /enduit/i.test(o.material.name || '');
-        L.forEach((e, i) => { im.setMatrixAt(i, tm.multiplyMatrices(mats[i], o.matrixWorld)); if (teint) im.setColorAt(i, teinte(e.tint)); });
-        im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-        im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); im.userData.glb = k; group.add(im);
-      });
+      const scs = await charge(M.src), sc = typeof M.scene === 'string' ? scs.find(x => x.name === M.scene) : scs[M.scene]; sc.updateMatrixWorld(true);
+      const paquets = {}; for (const e of L) (paquets[M.cell ? Math.floor((e.x0 + e.x1) / 2 / M.cell) + ',' + Math.floor((e.z0 + e.z1) / 2 / M.cell) : 0] ||= []).push(e);
+      for (const P of Object.values(paquets)) {
+        const mats = P.map(e => pose(e, M)), tm = new THREE.Matrix4();
+        sc.traverse(o => {
+          if (!o.isMesh) return;
+          const nm = o.material.name || '', im = new THREE.InstancedMesh(o.geometry, o.material, P.length), teint = /enduit/i.test(nm), brut = /brut/i.test(nm);
+          P.forEach((e, i) => { im.setMatrixAt(i, tm.multiplyMatrices(mats[i], o.matrixWorld)); if (teint) im.setColorAt(i, teinte(e.tint)); else if (brut) im.setColorAt(i, new THREE.Color(e.c2 ?? 0xffffff)); });
+          im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+          im.castShadow = M.ombre !== 0; im.receiveShadow = true; im.computeBoundingSphere(); im.userData.glb = k; group.add(im);
+        });
+      }
     } catch (err) { console.error('[kitglb] modèle', k, err); }
   }
 }
