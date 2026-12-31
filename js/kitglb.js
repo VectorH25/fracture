@@ -17,6 +17,13 @@ const MODELES = {
   pE: { src: './d_b_pABC.js', scene: 4, w: 6.5, d: 14.4, h: 13.05 },   // maison étroite, 3 étages
   pF: { src: './d_b_pABC.js', scene: 5, w: 10, d: 14.4, h: 10 },       // façade à pans de pierre de taille, 2 étages
   pG: { src: './d_b_pABC.js', scene: 6, w: 10, d: 14.4, h: 10 },       // immeuble d'angle, 2 étages
+  // Kyoto : machiya (largeur 6,5 m, profondeur 12 m, hauteur d'égout : 1 étage 6,8 m, 2 étages 10 m)
+  kyK1: { src: './d_b_kyo.js', scene: 'kyK1', w: 6.5, d: 12, h: 10, cell: 180 },    // machiya de boutique, 2 étages
+  kyK1b: { src: './d_b_kyo.js', scene: 'kyK1b', w: 6.5, d: 12, h: 6.8, cell: 180 }, // machiya de boutique à étage bas
+  kyK2: { src: './d_b_kyo.js', scene: 'kyK2', w: 6.5, d: 12, h: 6.8, cell: 180 },   // zushi-nikai, lanterne et banc
+  kyK3: { src: './d_b_kyo.js', scene: 'kyK3', w: 6.5, d: 12, h: 10, cell: 180 },    // maison de thé à balcon
+  kyK4: { src: './d_b_kyo.js', scene: 'kyK4', w: 6.5, d: 12, h: 10, cell: 180 },    // machiya d'angle, 2 étages
+  kyK4b: { src: './d_b_kyo.js', scene: 'kyK4b', w: 6.5, d: 12, h: 6.8, cell: 180 }, // machiya d'angle, étage bas
   // New York : modules de façade par travée et par étage (empilés sur les façades côté rue), découpés par cellules de 130 m pour que les instances hors champ ne soient pas dessinées
   nyL: { src: './d_b_nyc.js', scene: 'nyL', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // pierre calcaire claire
   nyB: { src: './d_b_nyc.js', scene: 'nyB', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // brique rouge, linteaux de pierre

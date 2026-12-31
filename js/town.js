@@ -608,6 +608,15 @@ export function buildTown(scene, K, city = 'pontarlier') {
     };
     const bld = (x0, x1, z0, z1, faces, fl, c) => { if (WIN) return itaBld(x0, x1, z0, z1, faces, fl); if (k === 'nyc') c = C(c, 1.12); /* tours de New York un peu plus claires */
       const G = 3.6, F = 3.2, h = G + fl * F, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, Dd = z1 - z0, az = faces[0] === 'e' || faces[0] === 'w';
+      if (k === 'kyo' && (fl === 1 || fl === 2)) { /* Kyoto : façade découpée en machiya de ~6,5 m, modèles 3D ; générateur isolé, volumes, toits praticables et collisions inchangés */
+        let sd = (Math.abs(Math.round(x0 * 8.3 + z0 * 6.1 + fl * 5)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; hr(); hr();
+        const along = az ? Dd : W, n = Math.max(1, Math.round(along / 6.5)), sl = along / n, angle = {};
+        for (const f2 of faces.slice(1)) { if (az ? f2 === 'n' : f2 === 'w') angle[0] = 1; else if (az ? f2 === 's' : f2 === 'e') angle[n - 1] = 1; }
+        const TK = [0xffffff, 0xf4ecdc, 0xe8dcc4, 0xf8f0e4, 0xe0d0b4];
+        for (let i = 0; i < n; i++) { const r = hr(), kk = angle[i] ? (fl === 2 ? 'kyK4' : 'kyK4b') : fl === 2 ? (r < .6 ? 'kyK1' : 'kyK3') : (r < .5 ? 'kyK1b' : 'kyK2');
+          const a0 = (az ? z0 : x0) + i * sl, a1 = a0 + sl, t = TK[hr() * TK.length | 0];
+          GLBS.push(az ? { k: kk, x0, x1, z0: a0, z1: a1, h, face: faces[0], tint: t } : { k: kk, x0: a0, x1: a1, z0, z1, h, face: faces[0], tint: t }); }
+        K.mute = 1; }
       const ita = k === 'ita', fq = ita ? 'f_ita' + (rnd() * 4 | 0) : fk; B(ita ? 'soub_ita' : 'plas', W, G, Dd, cx, 0, cz, { c: ita ? C(0xffffff, .92 + rnd() * .1) : C(c, .9), hit: 1, s: ita ? 3 : 4 }); if (fq) B(fq, W, fl * F, Dd, cx, G, cz, { c: ita ? C(0xffffff, .9 + rnd() * .14) : fkt(c), hit: 1, s: 6.4 }); else B(S.tex(fl), W, fl * F, Dd, cx, G, cz, { c, hit: 1, s: 3.2 });
       if (S.flat) { B('slab', W + .3, .55, Dd + .3, cx, h, cz, { c: C(c, .82) }); if (fl > 6) B('slab', W * .4, 3, Dd * .4, cx + W * .1, h + .5, cz, { c: 0x6a6a6a }); }
       else if (ita) roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), C(0xffffff, .82 + rnd() * .22), az, 'tuile_ita'); else roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), S.roof[rnd(S.roof.length) | 0], az);
