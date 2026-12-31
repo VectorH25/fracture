@@ -625,7 +625,7 @@ function shoot() {
     for (const f of shootable()) { if (f.dead) continue; const dx = f.p.x - o.x, dy = f.p.y + 1.1 - o.y, dz = f.p.z - o.z, L = Math.hypot(dx, dy, dz); if (L < w.rg && (dx * d.x + dy * d.y + dz * d.z) / L > .88 && clear(o.x, o.y, o.z, f.p.x, f.p.y + 1.1, f.p.z)) { hurtFoe(f, w.dmg, 'f', true); f.burn = 2.6; hit = 1; } }
     for (const v of vehs) if (!v.dead && v.type === 'foe' && Math.hypot(v.p.x - o.x, v.p.z - o.z) < w.rg) { hurtCar(v, 2); hit = 1; } if (G.stage === 1 && Math.hypot(P.jammer[0] - o.x, P.jammer[1] - o.z) < w.rg) hitJam(2); if (hit) G.hits++; return;
   }
-  G.mag--; G.shots++; G.cd = 60 / (w.rpm * (w.spin ? Math.max(.3, G.spin) : 1)); G.trig = true; vm.silent = !!w.sil; vm.fire(); sfx.shot(w.snd); if (w.bolt) sfx.rack(); if (w.proj === 2) sfx.whoosh();
+  G.mag--; G.shots++; G.cd = 60 / (w.rpm * (w.spin ? Math.max(.3, G.spin) : 1)); G.trig = true; vm.silent = !!w.sil; vm.fire(); G.shake = Math.max(G.shake || 0, Math.min(.22, .025 + (w.dmg || w.dm || 25) * .0016 * (w.pel ? 1.6 : 1)) * (1 - vm.aim * .5)); /* micro-secousse selon le calibre */ sfx.shot(w.snd); if (w.bolt) sfx.rack(); if (w.proj === 2) sfx.whoosh();
   const sp = (w.sp[0] * (1 - a) + w.sp[1]) * CH().acc * (1 + G.spread * .8 + Math.hypot(G.vx, G.vz) * .12 * (1 - a)) * (1 - G.cr * .3); G.spread = Math.min(2, G.spread + .28 * w.rc);
   cam.getWorldPosition(o); const rc = w.rc, c = vm.cur; q2.set((.13 + c.off[0]) * (1 - a), -.09, c.mz - .25).applyQuaternion(cam.quaternion).add(o); if (w.proj !== 1 && !w.sil) fx.muzzle(q2.x, q2.y, q2.z, 30, .05);
   const aim = () => d.set(rr(-1, 1) * sp, rr(-1, 1) * sp, -1).normalize().applyQuaternion(cam.quaternion);
@@ -829,12 +829,13 @@ function tick(dt) {
   const cd = Math.hypot(P.car[0] - G.p.x, P.car[1] - G.p.z), jd = Math.hypot(P.jammer[0] - G.p.x, P.jammer[1] - G.p.z); ambience(clamp(1 - cd / 32, 0, 1), G.stage === 1 ? clamp(1.05 - jd / 34, .03, 1) : 0); if (cd < 2.6) hurtMe(dt * 9, { p: { x: P.car[0], z: P.car[1] } });
   W.key.rotation.y = time * 1.4; W.key.position.y = 1.08 + Math.sin(time * 2.4) * .05; W.halo.material.uniforms.t.value = time; if (G.stage === 1) W.led.visible = Math.sin(time * 9) > -.3; else W.led.visible = true;
 }
+let rsz = 0;
 function loop(now) {
   requestAnimationFrame(loop); const raw = now - prev; prev = now; const dt = clamp(raw / 1000, 0, .05); gamepad(dt); if (PVP.on && (mode === 'pause' || mode === 'arm')) { time += dt; if (NET.guest) NET.guestTick(dt); else NET.hostTick(dt); PVP.tick(dt); } if (mode === 'pause' || mode === 'fly' || mode === 'arm' || mode === 'end' || document.hidden) return;
   if (mode === 'play') { tick(dt); if (mode !== 'play') return; } else { time += dt; }
-  fx.update(dt, cam.position, time); DEB.update(dt); if ((G.cbtT = (G.cbtT || 0) - dt) < 0) { G.cbtT = .5; const px = cam.position.x, pz = cam.position.z; let n = 0; for (const f of foes) if (!f.dead && (f.see > .3 || f.sup > .2) && Math.hypot(f.p.x - px, f.p.z - pz) < 75) n++; intensite(mode !== 'play' ? .15 : n ? Math.min(1, .55 + n * .1) : (time - (G.lastFight || -99) < 10 ? .5 : .22)); } draw(); if (mode === 'play') { overlay(dt); if (fr++ % 2 === 0) minimap(); if (fr % 4 === 0) hud(); }
+  fx.update(dt, cam.position, time); DEB.update(dt); if ((G.cbtT = (G.cbtT || 0) - dt) < 0) { G.cbtT = .5; const px = cam.position.x, pz = cam.position.z; let n = 0; for (const f of foes) if (!f.dead && (f.see > .3 || f.sup > .2) && Math.hypot(f.p.x - px, f.p.z - pz) < 75) n++; intensite(mode !== 'play' ? .15 : n ? Math.min(1, .55 + n * .1) : (time - (G.lastFight || -99) < 10 ? .5 : .22)); } if (rsz) { rsz = 0; resize(); } draw(); if (mode === 'play') { overlay(dt); if (fr++ % 2 === 0) minimap(); if (fr % 4 === 0) hud(); }
   // netteté adaptée à la machine
-  moy += (raw - moy) * .05; if (moy > 26) slow += dt; else slow = 0; if (moy < 17.5 && pr < prMax) fast += dt; else fast = 0; if (slow > 1.6 && pr > .55) { pr = Math.max(.55, pr * .82); fx.q = Math.max(.55, fx.q * .85); slow = 0; moy = 20; resize(); } if (fast > 8) { pr = Math.min(prMax, pr * 1.12); fast = 0; resize(); }
+  moy += (raw - moy) * .05; if (moy > 26) slow += dt; else slow = 0; if (moy < 17.5 && pr < prMax) fast += dt; else fast = 0; if (slow > 1.6 && pr > .55) { pr = Math.max(.55, pr * .82); fx.q = Math.max(.55, fx.q * .85); slow = 0; moy = 20; rsz = 1; } if (fast > 8) { pr = Math.min(prMax, pr * 1.12); fast = 0; rsz = 1; } // le changement de netteté se fait juste avant l'image suivante : un redimensionnement efface le canevas
 }
 
 // ---------- manette (API Gamepad, disposition standard Xbox / PlayStation) ----------

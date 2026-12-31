@@ -63,8 +63,11 @@ this.sources = [];
   }
   impact(x, y, z, nx, ny, nz, blood) {
     if (blood) { for (let i = 0; i < 5; i++) this.smoke.add({ x, y, z, vx: rr(-.8, .8) + nx, vy: rr(-.2, .9), vz: rr(-.8, .8) + nz, s0: .1, s1: .5, a: .7, r: .13, gn: .012, b: .01, life: .4, rot: R() * 6, fo: .6, drag: 3 }); return; }
-    for (let i = 0; i < 6; i++) this.glow.add({ x, y, z, vx: nx * 3 + rr(-2, 2), vy: ny * 3 + rr(-.5, 3), vz: nz * 3 + rr(-2, 2), g: 9, s0: .07, s1: .03, a: 1, r: 6, gn: 3, b: 1, life: rr(.15, .45), rot: 0 });
-    for (let i = 0; i < 3; i++) this.smoke.add({ x: x + nx * .1, y: y + ny * .1, z: z + nz * .1, vx: nx * 1.3 + rr(-.4, .4), vy: ny + rr(.1, .7), vz: nz * 1.3 + rr(-.4, .4), s0: .12, s1: .9, a: .5, r: .3, gn: .28, b: .25, life: .8, rot: R() * 6, drag: 2.5, fo: .8 });
+    // gerbe d'étincelles, éclair bref, poussière de pierre et petits éclats qui retombent
+    this.glow.add({ x: x + nx * .05, y: y + ny * .05, z: z + nz * .05, vx: 0, vy: 0, vz: 0, s0: .28, s1: .45, a: 1, r: 7, gn: 4.2, b: 1.6, life: .05, rot: R() * 6, fi: .01, fo: .9 });
+    for (let i = 0; i < 9; i++) this.glow.add({ x, y, z, vx: nx * 4 + rr(-2.6, 2.6), vy: ny * 3 + rr(-.5, 3.6), vz: nz * 4 + rr(-2.6, 2.6), g: 9, s0: .06, s1: .025, a: 1, r: 6, gn: 3, b: 1, life: rr(.15, .5), rot: 0 });
+    for (let i = 0; i < 4; i++) this.smoke.add({ x: x + nx * .1, y: y + ny * .1, z: z + nz * .1, vx: nx * 1.6 + rr(-.5, .5), vy: ny + rr(.1, .8), vz: nz * 1.6 + rr(-.5, .5), s0: .14, s1: rr(1, 1.5), a: .55, r: .32, gn: .29, b: .26, life: rr(.9, 1.4), rot: R() * 6, drag: 2.5, fo: .8 });
+    for (let i = 0; i < 4; i++) this.smoke.add({ x, y, z, vx: nx * 2.5 + rr(-1.5, 1.5), vy: rr(1, 3), vz: nz * 2.5 + rr(-1.5, 1.5), g: 9.8, s0: .035, s1: .03, a: 1, r: .2, gn: .18, b: .16, life: rr(.5, .9), rot: R() * 6, fi: .01, fo: .3 });
     if (R() < .5) this.spr.add('etincelles', x + nx * .08, y + ny * .08, z + nz * .08, .2, .9, .14, { k: .9, f: .1 }); if (ny > .5 && y < .02) return; const o = this.o; o.position.set(x + nx * .012, y + ny * .012, z + nz * .012); o.lookAt(x + nx, y + ny, z + nz); o.updateMatrix(); this.dec.setMatrixAt(this.dn % 90, o.matrix); this.dn++; this.dec.count = Math.min(90, this.dn); this.dec.instanceMatrix.needsUpdate = true;
   }
   boom(x, y, z, s = 1, kind = 'feu') { this.spr.add(kind, x, y + .9 * s, z, 2.2 * s, 6.4 * s, .5 + .16 * s, { k: 1.5, f: 1.2, vr: rr(-.3, .3) }); this.spr.add('etincelles', x, y + .7 * s, z, 1.5 * s, 9 * s, .45, { k: 1.3, f: .8 }); // s = 1 grenade, 2.4 roquette
@@ -87,7 +90,7 @@ this.sources = [];
   }
   burn(x, y, z) { this.glow.add({ x: x + rr(-.25, .25), y: y + rr(.2, 1.4), z: z + rr(-.25, .25), vx: 0, vy: rr(1, 2), vz: 0, s0: rr(.4, .7), s1: .2, a: .9, r: 5.5, gn: 1.9, b: .35, fire: 1, life: rr(.3, .6), rot: 0, asp: 1.5, fo: .7 }); }
   trail(x, y, z, big) { this.smoke.add({ x, y, z, vx: rr(-.3, .3), vy: rr(0, .4), vz: rr(-.3, .3), s0: big ? .3 : .12, s1: big ? 1.7 : .6, a: big ? .7 : .4, r: .5, gn: .47, b: .43, life: big ? 1.7 : .7, rot: R() * 6, fi: .04, fo: .8 }); if (big) this.glow.add({ x, y, z, vx: 0, vy: 0, vz: 0, s0: .8, s1: .3, a: 1, r: 8, gn: 3.4, b: .9, life: .09, rot: R() * 6, fi: .01 }); }
-  mflash(x, y, z, foe) { this.spr.add('etincelles', x, y, z, .25, .7, .06, { f: .1, k: .7 }); this.glow.add({ x, y, z, vx: 0, vy: 0, vz: 0, s0: .5, s1: .8, a: 1, r: 7, gn: 4, b: 1.6, life: .06, rot: R() * 6, fi: .01 }); }
+  mflash(x, y, z, foe) { this.muzzle(x, y, z, 26, .045, 9); /* lumière brève du départ de coup, une seule lumière partagée */ this.spr.add('etincelles', x, y, z, .25, .7, .06, { f: .1, k: .7 }); this.glow.add({ x, y, z, vx: 0, vy: 0, vz: 0, s0: .5, s1: .8, a: 1, r: 7, gn: 4, b: 1.6, life: .06, rot: R() * 6, fi: .01 }); }
   tracer(a, b) { if (this.tl.length < 40) { const L = a.distanceTo(b); this.tl.push({ a: a.clone(), d: b.clone().sub(a).normalize(), L, t: 0 }); } }
   update(dt, cam, time) {
     for (const s of this.sources) this.spawn(s, dt, cam);
