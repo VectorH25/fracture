@@ -28,7 +28,7 @@ ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.12; r
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(FOG, .0098); const cam = new THREE.PerspectiveCamera(72, 1, .08, 700); cam.rotation.order = 'YXZ';
 await step(18, 'Le ciel après la pluie…'); const sky = makeSky(ren, scene); scene.environment = sky.env;
 const sun = new THREE.DirectionalLight(0xffd6a8, 4.3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -36, right: 36, top: 36, bottom: -36, near: 1, far: 150 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; scene.add(sun, sun.target);
-scene.add(new THREE.HemisphereLight(0x9fb0c4, 0x6b5c4e, 1.9));
+const HEMI = new THREE.HemisphereLight(0x9fb0c4, 0x6b5c4e, 1.9); scene.add(HEMI);
 await step(40, 'Les façades, les bus, le pont…'); const adria = new THREE.Group(); scene.add(adria); const W = await buildWorld(adria); const adBoxes = boxes.slice(); const ground = makeGround(ren, scene, W.T.cob); const fx = new FX(scene); const floorAt = (x, z, y) => { let f = 0; for (const b of boxes) if (b.y1 <= y && b.y1 > f && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) f = b.y1; return f; }; const DEB = new Debris(scene, floorAt, cam); DEB.ray = ray; DEB.fx = fx;
 await step(75, "L'escouade s'équipe…"); await loadSoldiers(); const vm = new ViewModel(sky.env); bakeNav();
 
@@ -64,7 +64,7 @@ function setQuality(q) { Q = q; try { localStorage.setItem('fracture-q', q); } c
 addEventListener('resize', resize); resize();
 
 // ---------- cartes ----------
-const S1 = SUN.clone(), S2 = new THREE.Vector3(-.62, .5, .6).normalize(), S3 = new THREE.Vector3(.55, .62, -.56).normalize(), S4 = new THREE.Vector3(-.82, .2, .25).normalize(); const skyOf = v => { SUN.copy(v); return makeSky(ren, null); }; const S5 = new THREE.Vector3(.72, .34, .6).normalize(), S6 = new THREE.Vector3(-.5, .3, .8).normalize(); const sky2 = skyOf(S2), sky3 = skyOf(S3), sky4 = skyOf(S4), sky5 = skyOf(S5), sky6 = skyOf(S6); SUN.copy(S1);
+const S1 = SUN.clone(), S2 = new THREE.Vector3(-.62, .5, .6).normalize(), S3 = new THREE.Vector3(.55, .62, -.56).normalize(), S4 = new THREE.Vector3(-.82, .2, .25).normalize(); const skyOf = (v, cl = 0) => { SUN.copy(v); return makeSky(ren, null, cl); }; const S5 = new THREE.Vector3(.72, .34, .6).normalize(), S6 = new THREE.Vector3(-.5, .3, .8).normalize(); const sky2 = skyOf(S2), sky3 = skyOf(S3), sky4 = skyOf(S4), sky5 = skyOf(S5), sky6 = skyOf(S6); SUN.copy(S1);
 const V4 = (a, b, c, d) => new THREE.Vector4(a, b, c, d), FAR = V4(1e4, 1e4, 1e4, 1e4), NOW = V4(1e4, 1e4, 0, 0);
 const MAPS = {
   adria: { id: 'adria', group: adria, boxes: adBoxes, nav: [-82, -76, 98, 146], lim: [-79.5, 13.9, -74, 67], sun: S1, tex: sky.tex, env: sky.env, car: [...P.car], town: 0, view: [-84, -80, 110, 156], wt: [V4(207, 0, 192.55, 400)], rides: [[4.4, 50, 'jeep'], [-4, 30, 'moto'], [8, 6, 'sedan']], lvl: (x, z) => (x > 9.3 || (x < -8.8 && x > -12 && (z > -26 || z < -46))) ? .15 : 0,
@@ -97,7 +97,7 @@ const MAPS = {
 for (const [id, city, sun, sk, pv0, pv1] of [['alg', 'alger', S5, sky5, [.46, .44, .41], [.58, .56, .52]], ['tun', 'tunis', S5, sky5, [.47, .44, .39], [.58, .55, .49]], ['val', 'valparaiso', S6, sky6, [.36, .35, .34], [.48, .47, .45]], ['nyc', 'newyork', S4, sky4, [.33, .33, .34], [.45, .45, .46]], ['kyo', 'kyoto', S6, sky6, [.37, .36, .34], [.49, .48, .45]], ['kra', 'cracovie', S3, sky3, [.40, .37, .33], [.52, .49, .44]], ['ita', 'castelrosso', S2, sky2, [.46, .40, .34], [.58, .51, .44]]]) { const st = AB[id].pts.start;
   MAPS[id] = { id, city, nav: [-266, -266, 532, 532], lim: id === 'ita' ? AB.ita.lim : [-258, 258, -258, 258], sun, tex: sk.tex, env: sk.env, car: [st[0] + 6, st[1] + 6], town: 1, north: 0, view: [-270, -270, 540, 540], lvl: () => 0, rs: [], cwz: FAR, gzr: [], wt: [], pv0, pv1, mark: [0, 0, 0, 0],
     sources: [{ x: st[0] + 30, z: st[1] - 20, bank: 1, rate: 1.6 }, { x: 0, z: 0, bank: 1, rate: 2 }, { x: -120, z: 80, bank: 1, rate: 1.6 }, { x: 120, z: -80, bank: 1, rate: 1.6, dark: 1 }, { x: 200, z: 200, far: 1, rate: 1 }] }; }
-MAPS.ita.dry = 1;
+MAPS.ita.dry = 1; { const sk = skyOf(S2.clone().setY(.62).normalize(), 1); Object.assign(MAPS.ita, { tex: sk.tex, env: sk.env, sun: S2.clone().setY(.62).normalize(), lum: { sc: 0xfff0d8, si: 5.4, hc: 0xa8c4e8, hg: 0x8a6a50, hi: 1.5, fd: .0042, fc: 0xc9c2b4 } }); }
 MAPS.adria.pts = { med: [[10, 56], [-6, 20], [8, -20], [-60, -40], [-40, -50], [12, 8]] };
 function mapBase(m) { // fond de la mini-carte
   const [X, Z, w, h] = m.view, B = 4, k = m.base = document.createElement('canvas'); k.width = w * B; k.height = h * B; const c = k.getContext('2d'); c.scale(B, B); c.translate(-X, -Z); c.fillStyle = m.town ? '#6e655a' : '#5c544b'; c.fillRect(X, Z, w, h);
@@ -113,7 +113,7 @@ const BASE = new Set(Object.values(W.kit.MAT));
 function drop(m) { if (!m.city || !m.group) return; const seen = new Set(); m.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); for (const mt of [].concat(o.material)) if (!BASE.has(mt) && !seen.has(mt)) { seen.add(mt); mt.map?.dispose?.(); mt.dispose(); } } }); scene.remove(m.group); m.group = null; }
 const PT = id => MAPS[id].pts || {};
 let MP = null;
-function setMap(id) { const m = MAPS[id]; if (MP === m) return; MP = m; ensure(m); setWater(m.water || (m.wt || []).map(v => [v.x, v.y, v.z, v.w])); for (const q of Object.values(MAPS)) if (q !== m) { if (q.city) drop(q); else q.group.visible = false; } m.group.visible = true; useMap(m); musique(MUS[m.id] || 'ville'); decor(AMBK[m.id] || 'vent'); if (m.water) blockNav(m.water, m.pts.docks); SUN.copy(m.sun); sky.dome.material.uniforms.t.value = m.tex; scene.environment = m.env; ground.U.town.value = m.town; fx.setMap(m); m.clock?.();
+function setMap(id) { const m = MAPS[id]; if (MP === m) return; MP = m; ensure(m); setWater(m.water || (m.wt || []).map(v => [v.x, v.y, v.z, v.w])); for (const q of Object.values(MAPS)) if (q !== m) { if (q.city) drop(q); else q.group.visible = false; } m.group.visible = true; useMap(m); musique(MUS[m.id] || 'ville'); decor(AMBK[m.id] || 'vent'); if (m.water) blockNav(m.water, m.pts.docks); SUN.copy(m.sun); sky.dome.material.uniforms.t.value = m.tex; { const L = m.lum || {}; sun.color.setHex(L.sc ?? 0xffd6a8); sun.intensity = L.si ?? 4.3; HEMI.color.setHex(L.hc ?? 0x9fb0c4); HEMI.groundColor.setHex(L.hg ?? 0x6b5c4e); HEMI.intensity = L.hi ?? 1.9; if (scene.fog) { scene.fog.density = L.fd ?? .0098; scene.fog.color.copy(L.fc != null ? new THREE.Color(L.fc) : FOG); } } scene.environment = m.env; ground.U.town.value = m.town; fx.setMap(m); m.clock?.();
   const U = ground.U; if (U.dry) U.dry.value = m.dry ? 1 : 0; U.rs.value.forEach((v, i) => { const q = m.rs?.[i]; q ? v.set(q[0], q[1], q[2], q[3]) : v.copy(FAR); U.rw.value[i] = q ? q[4] : 0; }); U.gzr.value.forEach((v, i) => v.copy(m.gzr?.[i] || NOW)); U.wt.value.forEach((v, i) => v.copy(m.wt?.[i] || NOW)); U.cwz.value.copy(m.cwz || FAR); U.pv0.value.set(...(m.pv0 || [.34, .27, .185])); U.pv1.value.set(...(m.pv1 || [.46, .385, .28])); }
 
 // ---------- état ----------

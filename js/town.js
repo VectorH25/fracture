@@ -43,10 +43,10 @@ export function buildTown(scene, K, city = 'pontarlier') {
 
   // --- repère d'une façade : u le long, y en hauteur, o vers la rue
   const face = (x0, x1, z0, z1, f) => { const ry = { e: H, w: -H, s: 0, n: Math.PI }[f], L = f === 'e' || f === 'w' ? z1 - z0 : x1 - x0, fx = f === 'e' ? x1 : f === 'w' ? x0 : (x0 + x1) / 2, fz = f === 's' ? z1 : f === 'n' ? z0 : (z0 + z1) / 2, c = Math.cos(ry), s = Math.sin(ry), at = (u, y, o) => M4(fx + u * c + o * s, y, fz - u * s + o * c, 0, ry); return { L, ry, at, b: (m, w, h, d, u, y, o, cl, sc) => put(m, uvBox(w, h, d, sc ?? 3), at(u, y + h / 2, o), cl), q: (m, w, h, u, y, o, cl, fn) => { const p = new THREE.PlaneGeometry(w, h); fn?.(p.attributes.uv); put(m, p, at(u, y + h / 2, o), cl); } }; };
-  const roof = (x0, x1, z0, z1, y, rise, c, alongZ) => { // toit à deux pans et pignons
+  const roof = (x0, x1, z0, z1, y, rise, c, alongZ, tm = 'tile') => { // toit à deux pans et pignons
     const o = .45, a = alongZ ? [x0 - o, x1 + o] : [z0 - o, z1 + o], b = alongZ ? [z0, z1] : [x0, x1], mid = (a[0] + a[1]) / 2, sl = Math.hypot(mid - a[0], rise), P = [], N = [], U = [], nx = rise / sl, ny = (mid - a[0]) / sl; const v = (p, h, q, n, m, u, w) => { alongZ ? P.push(p, h, q) : P.push(q, h, p); alongZ ? N.push(n, m, 0) : N.push(0, m, n); U.push(u, w); }, e = y - o * rise / (mid - a[0] - 0);
     const quad = (A, s) => { const l = b[1] - b[0], t = [[A, e, b[0], 0, 0], [A, e, b[1], l / 3, 0], [mid, y + rise, b[1], l / 3, sl / 3], [mid, y + rise, b[0], 0, sl / 3]], ord = (s > 0) === alongZ ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]; for (const i of ord) v(t[i][0], t[i][1], t[i][2], s * nx, ny, t[i][3], t[i][4]); };
-    quad(a[1], 1); quad(a[0], -1); const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); put('tile', G, null, c);
+    quad(a[1], 1); quad(a[0], -1); const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); put(tm, G, null, c);
     const sh = new THREE.Shape([V(a[0] + o, 0), V(a[1] - o, 0), V(mid, rise * .93)].map(p => new THREE.Vector2(p.x - mid, p.y))), ge = new THREE.ExtrudeGeometry(sh, { depth: b[1] - b[0] - .1, bevelEnabled: false }); ge.translate(0, 0, .05); put('plas', ge, alongZ ? M4(mid, y, b[0]) : M4(b[0], y, mid, 0, H), 0xa59c8e); return { mid, sl };
   };
   const SHUT = [0x55646b, 0x6d5a48, 0x7a8a86, 0x8d2f24, 0x4b5a47]; let shop = 0;
@@ -476,18 +476,29 @@ export function buildTown(scene, K, city = 'pontarlier') {
     }
     // façades photographiques (images Gemini) : 2 travées × 2 étages par répétition, 6,4 m de côté
     const fk = { alg: 'f_alg', tun: 'f_alg', val: 'f_val', nyc: 'f_nyc', kyo: 'f_kyo', kra: 'f_kra' }[k];
+    // Castelrosso : façades composées d'après des photos de Sienne (Wikimedia Commons), avec relief (normal map), soubassement de travertin, tuiles canal, pavés
+    if (k === 'ita' && !K.MAT.f_ita0) { const tl = (n, srgb, r = 1) => { const t = new THREE.TextureLoader().load(`img/${n}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+      for (let i = 0; i < 4; i++) K.addMat('f_ita' + i, std({ map: tl('f_ita' + i, 1), normalMap: tl('f_ita' + i + '_n'), normalScale: new THREE.Vector2(1.4, 1.4), roughness: .88 }));
+      for (const n of ['soub_ita', 'tuile_ita', 'campo_ita', 'dalle_ita', 'brique_ita']) K.addMat(n, std({ map: tl(n, 1), normalMap: tl(n + '_n'), normalScale: new THREE.Vector2(1.2, 1.2), roughness: n === 'tuile_ita' ? .78 : .92 })); }
     if (fk && !K.MAT[fk]) { const t = new THREE.TextureLoader().load(`img/${fk}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; K.addMat(fk, std({ map: t, roughness: .82 })); }
     const fkt = c => new THREE.Color(0xffffff).lerp(new THREE.Color(c), k === 'alg' || k === 'tun' || k === 'kra' ? .3 : 0);
     const pv = i => S.pal[i % S.pal.length];
     // un immeuble : rez-de-chaussée, étages texturés, toiture selon la ville
     const bld = (x0, x1, z0, z1, faces, fl, c) => {
       const G = 3.6, F = 3.2, h = G + fl * F, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, Dd = z1 - z0, az = faces[0] === 'e' || faces[0] === 'w';
-      B('plas', W, G, Dd, cx, 0, cz, { c: C(c, .9), hit: 1, s: 4 }); if (fk) B(fk, W, fl * F, Dd, cx, G, cz, { c: fkt(c), hit: 1, s: 6.4 }); else B(S.tex(fl), W, fl * F, Dd, cx, G, cz, { c, hit: 1, s: 3.2 });
+      const ita = k === 'ita', fq = ita ? 'f_ita' + (rnd() * 4 | 0) : fk; B(ita ? 'soub_ita' : 'plas', W, G, Dd, cx, 0, cz, { c: ita ? C(0xffffff, .92 + rnd() * .1) : C(c, .9), hit: 1, s: ita ? 3 : 4 }); if (fq) B(fq, W, fl * F, Dd, cx, G, cz, { c: ita ? C(0xffffff, .9 + rnd() * .14) : fkt(c), hit: 1, s: 6.4 }); else B(S.tex(fl), W, fl * F, Dd, cx, G, cz, { c, hit: 1, s: 3.2 });
       if (S.flat) { B('slab', W + .3, .55, Dd + .3, cx, h, cz, { c: C(c, .82) }); if (fl > 6) B('slab', W * .4, 3, Dd * .4, cx + W * .1, h + .5, cz, { c: 0x6a6a6a }); }
-      else roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), S.roof[rnd(S.roof.length) | 0], az);
+      else if (ita) roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), C(0xffffff, .82 + rnd() * .22), az, 'tuile_ita'); else roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), S.roof[rnd(S.roof.length) | 0], az);
       for (const f of faces) { const q = face(x0, x1, z0, z1, f), L = q.L, n = Math.max(1, Math.round(L / 5));
         if (S.wood) { q.b('kos', L - .4, 2.6, .08, 0, .2, .04, C(c, 1.2)); q.b('slab', L, .18, .9, 0, G - .2, .45, 0x3a3c40); }
-        else for (let i = 0; i < n; i++) { const u = -L / 2 + L * (i + .5) / n; if (rnd() < S.shop) { q.b('plain', L / n - .5, 2.9, .06, u, 0, .02, 0x14110e); q.b('glass', L / n - 1.3, 2, .05, u, .5, .06, 0x3a464e); } else q.b('plain', 1.1, 2.4, .05, u, 0, .03, 0x2e2620); }
+        else for (let i = 0; i < n; i++) { const u = -L / 2 + L * (i + .5) / n; if (ita) { const sw = Math.min(2.6, L / n - .6); // boutique ou porte à la toscane : encadrement de pierre, menuiserie de bois, store de toile
+            if (rnd() < S.shop) { q.b('slab', sw + .5, 3.1, .12, u, 0, .06, 0xd8ccb4); q.b('plain', sw, 2.8, .1, u, 0, .1, 0x3b2a1c); q.b('glass', sw - .3, 2.3, .06, u, .35, .16, 0x6a5840); q.b('plain', sw - .3, .1, .08, u, 1.5, .19, 0x2a1d12);
+              if (rnd() < .7) { const ac = [0x7a2a22, 0x2f4a36, 0xb08a4a, 0x4a3a2a, 0x8a3a1e][rnd(5) | 0]; q.b('plain', sw + .4, .08, 1.3, u, 3.25, .7, ac); q.b('plain', sw + .4, .35, .05, u, 2.9, 1.34, ac); } }
+            else { q.b('slab', 1.6, 2.75, .1, u, 0, .05, 0xd2c6ae); q.b('plain', 1.2, 2.5, .1, u, 0, .1, [0x4a3020, 0x2e3a2c, 0x5a3a24][rnd(3) | 0]); if (rnd() < .4) { q.b('metal', .1, .35, .1, u + 1.1, 2.6, .3, 0x1c1a18); q.b('glass', .16, .2, .16, u + 1.1, 2.45, .32, 0xffe2b0); } } }
+          else if (rnd() < S.shop) { q.b('plain', L / n - .5, 2.9, .06, u, 0, .02, 0x14110e); q.b('glass', L / n - 1.3, 2, .05, u, .5, .06, 0x3a464e); } else q.b('plain', 1.1, 2.4, .05, u, 0, .03, 0x2e2620); }
+        // les drapeaux des contrade, pendus aux façades
+        if (ita && rnd() < .16) { const u = (rnd() - .5) * L * .6, y = G + F * .9, c1 = [0xc8a020, 0x1e4a8a, 0x9a1e1e, 0x2a6a3a, 0xe8e0d0, 0x6a2a6a][rnd(6) | 0], c2 = [0x1e4a8a, 0xc8a020, 0xf0ece0, 0x111111, 0x9a1e1e][rnd(5) | 0];
+          q.b('metal', .05, .05, 1.5, u, y, .75, 0x2a2826); q.b('plain', .03, 1.7, .5, u, y - 1.7, 1.2, c1); q.b('plain', .03, 1.7, .5, u, y - 1.7, 1.45, c2); }
         if (S.balc && !fk) for (let j = 0; j < Math.min(fl, 6); j++) if (j === 0 || rnd() < .55) { const y = G + j * F; q.b('slab', L - .4, .12, .7, 0, y, .35, S.trim); q.b('metal', L - .4, .9, .03, 0, y + .12, .68, 0x1c1c1c); }
         if (S.corn) q.b('slab', L, .6, .5, 0, h - .6, .25, C(c, .8));
       }
@@ -546,16 +557,16 @@ export function buildTown(scene, K, city = 'pontarlier') {
       ridge(330, -300, 330, 300, 110, 0x2f4a2a); // Higashiyama, boisé
     }
     if (k === 'ita') { // Castelrosso : le Campo en coquille, le palais communal et sa tour, le dôme rayé, la loggia, l'enceinte
-      const br = 0xa85a3c, pi = 0xd8c8a8;
+      const br = 0xe8d8cc, pi = 0xd8c8a8, L0 = 182;
       // le Campo : pavé de brique en éventail, rigoles de travertin, fontaine
-      put('brick', new THREE.CircleGeometry(40, 40, Math.PI, Math.PI).rotateX(-H), M4(0, .03, 30), 0xa86a4a); for (let i = 0; i <= 8; i++) { const a = Math.PI + i / 8 * Math.PI; beam('slab', V(0, .05, 30), V(Math.cos(a) * 40, .05, 30 + Math.sin(a) * 40), .25, 0xd8ccb4); }
+      { const gq = new THREE.PlaneGeometry(2 * L0, 2 * L0).rotateX(-H), u = gq.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * L0, u.getY(i) * L0); put('dalle_ita', gq, M4(0, .015, 0), 0xf0e2cc); const cg = new THREE.CircleGeometry(40, 48, 0, Math.PI).rotateX(-H), cu = cg.attributes.uv, cp = cg.attributes.position; for (let i = 0; i < cu.count; i++) cu.setXY(i, cp.getX(i) / 3, cp.getZ(i) / 3); put('campo_ita', cg, M4(0, .03, 30), 0xffffff); } for (let i = 0; i <= 8; i++) { const a = Math.PI + i / 8 * Math.PI; beam('slab', V(0, .05, 30), V(Math.cos(a) * 40, .05, 30 + Math.sin(a) * 40), .25, 0xd8ccb4); }
       B('slab', 12, .8, 3, 0, 0, -24, { c: 0xe8e0d0, hit: 1 }); B('slab', 12, 2.2, .5, 0, .8, -25.2, { c: 0xe2d8c4 }); for (const s of [-1, 1]) B('slab', .5, 2.2, 3, s * 5.8, .8, -24, { c: 0xe2d8c4 }); B('glass', 11, .1, 2.2, 0, .55, -23.8, { c: 0x4a6a72 });
       // palais communal : rez de travertin, étages de brique, créneaux, fenêtres trilobées
-      B('ash', 46, 4.5, 16, 0, 0, 40, { c: pi, hit: 1 }); B('brick', 46, 13, 16, 0, 4.5, 40, { c: br, hit: 1 }); B('brick', 18, 6, 16, 0, 17.5, 40, { c: br, hit: 1 });
-      for (let i = 0; i < 23; i++) B('brick', 1.1, 1.3, 16.4, -22.4 + i * 2, 17.5, 40, { c: br }); for (let i = 0; i < 9; i++) B('brick', 1.1, 1.3, 16.4, -8.4 + i * 2, 23.5, 40, { c: br });
+      B('ash', 46, 4.5, 16, 0, 0, 40, { c: pi, hit: 1 }); B('brique_ita', 46, 13, 16, 0, 4.5, 40, { c: br, hit: 1 }); B('brique_ita', 18, 6, 16, 0, 17.5, 40, { c: br, hit: 1 });
+      for (let i = 0; i < 23; i++) B('brique_ita', 1.1, 1.3, 16.4, -22.4 + i * 2, 17.5, 40, { c: br }); for (let i = 0; i < 9; i++) B('brique_ita', 1.1, 1.3, 16.4, -8.4 + i * 2, 23.5, 40, { c: br });
       { const q = face(-23, 23, 32, 48, 'n'); for (let i = 0; i < 9; i++) { arch(q, 2.6, 4.2, -20 + i * 5, 0, .1, 0x241a14); arch(q, 1.8, 3, -20 + i * 5, 7, .08, 0x2a221c); arch(q, 1.8, 3, -20 + i * 5, 12, .08, 0x2a221c); } }
       // la tour : fût de brique de 62 m, loggia de pierre et créneaux en haut, cloche
-      const tx = 26.5, tz = 35.5; B('brick', 7, 58, 7, tx, 0, tz, { c: br, hit: 1 }); B('ash', 8.4, 1.4, 8.4, tx, 58, tz, { c: pi, hit: 1 }); for (const [ox, oz] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]]) B('ash', 1, 4.6, 1, tx + ox, 59.4, tz + oz, { c: pi, hit: 1 });
+      const tx = 26.5, tz = 35.5; B('brique_ita', 7, 58, 7, tx, 0, tz, { c: br, hit: 1 }); B('ash', 8.4, 1.4, 8.4, tx, 58, tz, { c: pi, hit: 1 }); for (const [ox, oz] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]]) B('ash', 1, 4.6, 1, tx + ox, 59.4, tz + oz, { c: pi, hit: 1 });
       B('ash', 8.6, 1, 8.6, tx, 64, tz, { c: pi, hit: 1 }); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { B('ash', .8, 1.2, .5, tx - 3.4 + i * 1.7, 65, tz + s * 4, { c: pi }); B('ash', .5, 1.2, .8, tx + s * 4, 65, tz - 3.4 + i * 1.7, { c: pi }); }
       put('metal', new THREE.SphereGeometry(1.1, 12, 8, 0, 6.3, 0, 1.8), M4(tx, 61.4, tz), 0x6a5a3a); B('ash', 3, 3.2, 3, tx, 65, tz, { c: pi }); put('ash', new THREE.ConeGeometry(1.6, 2.4, 4), M4(tx, 69.4, tz, 0, Math.PI / 4), 0x9a8a6a);
       // le dôme : marbre blanc et noir en bandes, façade à pignons, coupole, campanile rayé
@@ -570,8 +581,8 @@ export function buildTown(scene, K, city = 'pontarlier') {
       const lx = 91, lz = -80; for (const ox of [-9, -3, 3, 9]) for (const oz of [-6, 6]) B('ash', 1.2, 6, 1.2, lx + ox, 0, lz + oz, { c: pi, hit: 1 }); B('ash', 20, 1.2, 14, lx, 6, lz, { c: pi, hit: 1 }); for (let i = 0; i < 10; i++) B('ash', .6, 1, .6, lx - 9.5 + i * 2.1, 7.2, lz - 6.8, { c: pi });
       for (let i = 0; i < 15; i++) B('ash', 2.2, .4, .8, lx + 11.5, i * .4, lz + 6 - i * .8, { c: 0xd2c2a2, hit: 1 });
       // l'enceinte : courtine crénelée tout autour, porte à tour carrée au sud
-      const E = 180; for (const [cx, cz, w, d] of [[0, -E, 2 * E, 2.4], [0, E, 2 * E, 2.4], [-E, 0, 2.4, 2 * E], [E, 0, 2.4, 2 * E]]) { if (cz === E) { for (const s of [-1, 1]) B('brick', E - 9, 11, d, s * (E + 9) / 2, 0, cz, { c: 0x9a5a40, hit: 1 }); } else B('brick', w, 11, d, cx, 0, cz, { c: 0x9a5a40, hit: 1 }); }
-      B('brick', 18, 20, 8, 0, 0, E + 1, { c: 0x9a5a40 }); { const q = face(-9, 9, E - 3, E + 5, 'n'); arch(q, 6, 9, 0, 0, .1, 0x1a1410); } for (let i = 0; i < 8; i++) B('brick', 1.2, 1.4, 8.4, -8.4 + i * 2.4, 20, E + 1, { c: 0x9a5a40 });
+      const E = 180; for (const [cx, cz, w, d] of [[0, -E, 2 * E, 2.4], [0, E, 2 * E, 2.4], [-E, 0, 2.4, 2 * E], [E, 0, 2.4, 2 * E]]) { if (cz === E) { for (const s of [-1, 1]) B('brique_ita', E - 9, 11, d, s * (E + 9) / 2, 0, cz, { c: 0xd8c8bc, hit: 1 }); } else B('brique_ita', w, 11, d, cx, 0, cz, { c: 0xd8c8bc, hit: 1 }); }
+      B('brique_ita', 18, 20, 8, 0, 0, E + 1, { c: 0xd8c8bc }); { const q = face(-9, 9, E - 3, E + 5, 'n'); arch(q, 6, 9, 0, 0, .1, 0x1a1410); } for (let i = 0; i < 8; i++) B('brique_ita', 1.2, 1.4, 8.4, -8.4 + i * 2.4, 20, E + 1, { c: 0xd8c8bc });
       for (const s of [-1, 1]) boxes.push({ x0: s > 0 ? 3 : -9, x1: s > 0 ? 9 : -3, y0: 0, y1: 20, z0: E - 3, z1: E + 5 });
       // les puits, les cyprès et les jardins derrière les murs
       for (const [x, z] of [[-60, 100], [70, 40], [-40, -120], [120, 120]]) { cyl('ash', 1.2, 1.2, 1, x, 0, z, 0xd2c6ae, 14); B('metal', .1, 2.2, 2.6, x, 1, z, { c: 0x2a2a2a }); }

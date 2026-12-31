@@ -56,12 +56,12 @@ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i)
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*ns(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}`;
 
 // ---------- ciel calculé une fois dans une texture panoramique ----------
-export function makeSky(renderer, scene) {
+export function makeSky(renderer, scene, clear = 0) {
   const rt = new THREE.WebGLRenderTarget(2048, 1024, { type: THREE.HalfFloatType });
   const mat = new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, uniforms: { sun: { value: SUN.clone() }, fog: { value: FOG } },
+    depthTest: false, depthWrite: false, uniforms: { sun: { value: SUN.clone() }, fog: { value: FOG }, clr: { value: clear } },
     vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader: `varying vec2 u;uniform vec3 sun,fog;${NOISE}
+    fragmentShader: `varying vec2 u;uniform vec3 sun,fog;uniform float clr;${NOISE}
     void main(){float th=(1.-u.y)*3.14159265,ph=(u.x-.5)*6.2831853;vec3 d=vec3(cos(ph)*sin(th),cos(th),sin(ph)*sin(th));
     float h=max(d.y,0.),s=max(dot(d,sun),0.);
     vec3 c=mix(vec3(.62,.55,.46),vec3(.17,.21,.28),pow(h,.42));
@@ -71,7 +71,12 @@ export function makeSky(renderer, scene) {
     vec3 cc=mix(vec3(.30,.31,.34),vec3(.105,.115,.135),smoothstep(.5,.85,n));cc+=vec3(1.,.8,.55)*(edge*(.12+pow(s,5.)*1.5)+pow(s,12.)*.30);
     c=mix(c,cc,cl*.88*smoothstep(.0,.16,h));
     c+=vec3(1.,.86,.62)*pow(s,900.)*22.*(1.-cl*.8);
-    c=mix(fog*(1.+pow(s,4.)*.75),c,smoothstep(-.005,.13,d.y));
+    if(clr>.5){ // ciel d'été toscan : bleu profond, voile chaud à l'horizon, quelques cumulus blancs
+      c=mix(vec3(.80,.78,.72),vec3(.16,.36,.72),pow(h,.5));c+=vec3(1.,.82,.55)*(pow(s,6.)*.35+pow(s,64.)*1.2);
+      float cw=smoothstep(.62,.80,n);vec3 wc=mix(vec3(1.,.97,.92),vec3(.62,.66,.74),smoothstep(.66,.9,n)*.7)+vec3(1.,.85,.6)*pow(s,8.)*.3;
+      c=mix(c,wc,cw*.85*smoothstep(.02,.2,h));c+=vec3(1.,.9,.7)*pow(s,900.)*30.;
+      c=mix(vec3(.78,.74,.66)*(1.+pow(s,4.)*.6),c,smoothstep(-.005,.10,d.y));}
+    else c=mix(fog*(1.+pow(s,4.)*.75),c,smoothstep(-.005,.13,d.y));
     gl_FragColor=vec4(c,1.);}`,
   });
   const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat), sc = new THREE.Scene(); sc.add(q); q.frustumCulled = false;
