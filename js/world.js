@@ -101,7 +101,7 @@ export function makeGround(renderer, scene, cob) {
   cob = new THREE.TextureLoader().load('img/paves.jpg'); cob.wrapS = cob.wrapT = THREE.RepeatWrapping; cob.colorSpace = THREE.SRGBColorSpace; cob.anisotropy = 8;
   const trot = new THREE.TextureLoader().load('img/trottoir.jpg'); trot.wrapS = trot.wrapT = THREE.RepeatWrapping; trot.colorSpace = THREE.SRGBColorSpace; trot.anisotropy = 8;
   const U = { herb: { value: herb }, trot: { value: trot }, asph: { value: asph }, refl: { value: rt.texture }, texM: { value: new THREE.Matrix4() }, time: { value: 0 }, town: { value: 0 }, rs: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1e4, 1e4, 1e4, 1e4)) }, rw: { value: new Array(8).fill(0) }, gzr: { value: Array.from({ length: 4 }, () => new THREE.Vector4(1e4, 1e4, 0, 0)) }, cwz: { value: new THREE.Vector4(1e4, 1e4, 1e4, 1e4) }, wt: { value: [new THREE.Vector4(207, 0, 192.55, 400), ...Array.from({ length: 7 }, () => new THREE.Vector4(1e4, 1e4, 0, 0))] }, dry: { value: 0 }, pv0: { value: new THREE.Vector3(.34, .27, .185) }, pv1: { value: new THREE.Vector3(.46, .385, .28) } };
-  const mat = new THREE.MeshStandardMaterial({ map: cob, roughness: 0.62, metalness: 0, envMapIntensity: 0.35 });
+  const mat = new THREE.MeshStandardMaterial({ map: cob, roughness: 0.92, metalness: 0, envMapIntensity: 0.1 });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 texM;varying vec4 vM;varying vec3 vW;')
@@ -135,14 +135,14 @@ export function makeGround(renderer, scene, cob) {
         alb=mix(alb,vec3(.018,.024,.026),har);wn=mix(wn,rh*.30,har);
       }
       diffuseColor.rgb=alb;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.50,.09,pud),.12,har);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.92,.09,pud),.12,har);')
       .replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(normalize(vec3(wn.x,1.,wn.y)),0.)).xyz);')
       .replace('#include <opaque_fragment>', `
       vec3 vd=normalize(cameraPosition-vW);float cs=clamp(vd.y,0.,1.);float wet=max(pud,har);
       float dist=length(cameraPosition-vW);
       vec2 ru=vM.xy/vM.w+wn*mix(.085,.16,har)/(1.+dist*.05);
       vec3 rf=textureLod(refl,ru,mix(3.2,mix(.0,.9,har),wet)).rgb;
-      float fr=mix(.035+.30*pow(1.-cs,5.),.30+.70*pow(1.-cs,2.6),wet);fr=mix(fr,.12+.88*pow(1.-cs,3.),har);
+      float fr=mix(.01+.04*pow(1.-cs,5.),.30+.70*pow(1.-cs,2.6),wet);fr=mix(fr,.12+.88*pow(1.-cs,3.),har);
       outgoingLight=mix(outgoingLight,rf*mix(.95,.93,wet),clamp(fr,0.,.96));
       #include <opaque_fragment>`);
   };
@@ -156,7 +156,7 @@ export function makeGround(renderer, scene, cob) {
     k: 0, far: 150, every: 2,
     render(main, time) {
       U.time.value = time; // reflets : rien à refléter sur un sol sec ; sinon une image sur deux, et seulement le décor proche
-      if (U.dry && U.dry.value > .5) return; if (!this.every) return; if ((this.k = (this.k + 1) % this.every) && this.done) return; this.done = 1;
+      if (U.dry && U.dry.value > .5 && !this.eau) return; if (!this.every) return; if ((this.k = (this.k + 1) % this.every) && this.done) return; this.done = 1;
       main.updateMatrixWorld(); const e = main.matrixWorld.elements;
       d.set(-e[8], -e[9], -e[10]); up.set(e[4], -e[5], e[6]);
       cam.position.set(e[12], -e[13], e[14]); t.set(e[12] + d.x, -e[13] - d.y, e[14] + d.z); cam.up.copy(up); cam.lookAt(t);

@@ -14,13 +14,15 @@ function flameTex() {
   for (let i = 0; i < 46; i++) { const y = 26 + R() * 82, w = (y - 10) / 118, x = 64 + (R() - .5) * 60 * w, r = rr(8, 26) * (.4 + w * .7); const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(255,255,255,.17)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }
   return new THREE.CanvasTexture(c);
 }
+// mélange additif qui additionne aussi l'alpha : marque les pixels lumineux pour le bloom sélectif
+const BRILLE = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor };
 class Cloud {
   constructor(scene, cap, tex, add) {
     this.cap = cap; this.list = []; const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
     this.a = new Float32Array(cap * 4); this.b = new Float32Array(cap * 4); this.r = new Float32Array(cap * 2);
     for (const [n, arr, s] of [['iA', this.a, 4], ['iB', this.b, 4], ['iR', this.r, 2]]) { const t = new THREE.InstancedBufferAttribute(arr, s); t.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, t); }
     this.g = g; const m = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { t: { value: tex }, fog: { value: FOG } },
+      transparent: true, depthWrite: false, ...(add ? BRILLE : { blending: THREE.NormalBlending }), uniforms: { t: { value: tex }, fog: { value: FOG } },
       vertexShader: `attribute vec4 iA,iB;attribute vec2 iR;varying vec2 u,sc;varying vec4 c;varying float fd;void main(){u=uv;c=iB;float s=sin(iR.x),k=cos(iR.x);vec2 p=mat2(k,s,-s,k)*(position.xy*vec2(1.,iR.y));sc=p;vec4 mv=viewMatrix*vec4(iA.xyz,1.);mv.xy+=p*iA.w;fd=-mv.z;c.a*=smoothstep(.3,2.2,fd);gl_Position=projectionMatrix*mv;}`,
       fragmentShader: `uniform sampler2D t;uniform vec3 fog;varying vec2 u,sc;varying vec4 c;varying float fd;void main(){vec4 x=texture2D(t,u);float f=1.-exp(-fd*fd*.00012);${add ? 'gl_FragColor=vec4(c.rgb*x.a*c.a*(1.-f*.7),x.a*c.a);' : 'float l=.75+.6*(sc.y+sc.x*.5);vec3 k=c.rgb*(x.rgb*1.25)*l;gl_FragColor=vec4(mix(k,fog,f*.75),x.a*c.a);if(gl_FragColor.a<.004)discard;'}
       #include <tonemapping_fragment>
@@ -41,7 +43,7 @@ export class FX {
     this.scene = scene; this.smoke = new Cloud(scene, 560, puffTex(), false); this.glow = new Cloud(scene, 640, flameTex(), true); this.acc = {}; this.q = 1; this.spr = new Sprites(scene);
     this.fireLight = new THREE.PointLight(0xff7a2a, 160, 30, 1.6); this.fireLight.position.set(P.car[0], 2, P.car[1]); scene.add(this.fireLight);
     this.flash = new THREE.PointLight(0xffc070, 0, 16, 1.7); scene.add(this.flash); this.ft = 0;
-    this.tr = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.6, 1), transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false }), 40); this.tr.frustumCulled = false; scene.add(this.tr); this.tl = [];
+    this.tr = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.6, 1), transparent: true, opacity: .85, ...BRILLE, depthWrite: false }), 40); this.tr.frustumCulled = false; scene.add(this.tr); this.tl = [];
     const dc = document.createElement('canvas'); dc.width = dc.height = 64; const g = dc.getContext('2d'), q = g.createRadialGradient(32, 32, 2, 32, 32, 30); q.addColorStop(0, 'rgba(5,4,3,1)'); q.addColorStop(.25, 'rgba(12,10,8,.9)'); q.addColorStop(.4, 'rgba(120,110,100,.45)'); q.addColorStop(1, 'rgba(90,80,70,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64);
     this.dec = new THREE.InstancedMesh(new THREE.PlaneGeometry(.2, .2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(dc), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 90); this.dec.count = 0; this.dec.frustumCulled = false; scene.add(this.dec); this.dn = 0; this.m = new THREE.Matrix4(); this.o = new THREE.Object3D();
     this.waves = []; this.embers = []; this.rings = Array.from({ length: 4 }, () => { const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float k;void main(){float d=length(u);float a=smoothstep(.72,.95,d)*(1.-smoothstep(.95,1.,d))*(1.-k)*(1.-k);gl_FragColor=vec4(vec3(1.,.72,.42)*a*.9,a);}' })); m.visible = false; scene.add(m); return m; });
