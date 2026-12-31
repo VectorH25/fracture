@@ -188,10 +188,10 @@ export function buildTown(scene, K, city = 'pontarlier') {
   { let sd = 4242 + city.length * 97; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, bl = boxes.filter(b => b.y1 > 5 && !b.obj && b.x1 - b.x0 > 4 && b.z1 - b.z0 > 4), occ = (x, z, m) => boxes.some(b => b.y0 < 2.2 && x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m), TOILE = [0x8d2f24, 0x2f4f6b, 0x4b5a3a, 0xb08a3a, 0x6b2f4f], sel = [];
     for (const b of bl) for (const [ax, c, nx, nz] of [['x', b.z0, 0, -1], ['x', b.z1, 0, 1], ['z', b.x0, -1, 0], ['z', b.x1, 1, 0]]) { const a0 = ax === 'x' ? b.x0 : b.z0, a1 = ax === 'x' ? b.x1 : b.z1; for (let u = a0 + 2.5; u < a1 - 2.5; u += 6.5) { if (r() > .2) continue; const x = ax === 'x' ? u : c + nx * .75, z = ax === 'x' ? c + nz * .75 : u, fx = x + nx * 3.2, fz = z + nz * 3.2; if (occ(x, z, .45) || occ(fx, fz, .3)) continue; sel.push([x, z, nx, nz, ax === 'x' ? 0 : Math.PI / 2, r()]); } }
     for (const [x, z, nx, nz, ry, v] of sel.slice(0, 70)) {
-      if (v < .3) { crate(x, z, .9, 0, ry + (v - .15)); if (v < .12) crate(x + (ry ? 0 : .1), z + (ry ? .1 : 0), .62, .9, ry + .4); }
-      else if (v < .55) { B('plain', ry ? .5 : 1.7, .08, ry ? 1.7 : .5, x, .42, z, { c: 0x6e5236, hit: 1 }); B('plain', ry ? .08 : 1.7, .42, ry ? 1.7 : .08, x + nx * .22, .5, z + nz * .22, { c: 0x6e5236 }); for (const k of [-.7, .7]) B('plain', ry ? .44 : .07, .42, ry ? .07 : .44, x + (ry ? 0 : k), 0, z + (ry ? k : 0), { c: 0x2b2a28 }); }
-      else if (v < .8) { B('plain', .95, .62, .95, x, 0, z, { c: 0x8f857a, hit: 1, s: 2 }); put('plain', new THREE.IcosahedronGeometry(.52, 1), M4(x, 1.02, z), [0x4f6a35, 0x5d7a3c, 0x46602f][(v * 30 | 0) % 3]); }
-      else B('plain', ry ? .05 : 1.1, 2.4, ry ? 1.1 : .05, x - nx * .68, 3.4, z - nz * .68, { c: TOILE[(v * 50 | 0) % TOILE.length] }); } }
+      // purement décoratif, sans collision ni nouveau couvert : jardinières de fenêtre collées à la façade, bannières de tissu en hauteur
+      const wx = x - nx * .6, wz = z - nz * .6; // à 15 cm du mur
+      if (v < .6) { const hy = 3.2 + (v * 10 | 0) % 2 * 3; B('plain', ry ? .28 : 1.1, .24, ry ? 1.1 : .28, wx, hy, wz, { c: 0x8f6a4a }); put('plain', new THREE.IcosahedronGeometry(.24, 0).scale(ry ? .9 : 2.2, .8, ry ? 2.2 : .9), M4(wx, hy + .34, wz), [0x4f6a35, 0x5d7a3c, 0x8a3a5a][(v * 30 | 0) % 3]); }
+      else B('plain', ry ? .05 : 1.1, 2.4, ry ? 1.1 : .05, wx, 3.4, wz, { c: TOILE[(v * 50 | 0) % TOILE.length] }); } }
   K.flush(g);
   // --- horizon bâti : une couronne de silhouettes d'immeubles et de remparts au-delà des rues, voilée par la brume (sans collision, une seule instance)
   { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const b of boxes) if (b.y1 > 3 && !b.obj) { x0 = Math.min(x0, b.x0); x1 = Math.max(x1, b.x1); z0 = Math.min(z0, b.z0); z1 = Math.max(z1, b.z1); }
