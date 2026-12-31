@@ -12,6 +12,9 @@ const MODELES = {
   pA: { src: './d_b_pABC.js', scene: 0, w: 10, d: 14.4, h: 13.05 },   // immeuble 3 étages, arcade de boutique, petit balcon
   pB: { src: './d_b_pABC.js', scene: 1, w: 10, d: 14.4, h: 10 },      // maison à lucarnes, vitrine droite
   pC: { src: './d_b_pABC.js', scene: 2, w: 10, d: 14.4, h: 10 },      // immeuble à galerie couverte
+  iM1: { src: './d_b_iABC.js', scene: 0, w: 10, d: 8.6, h: 10 },       // Castelrosso : maison à arcades, 2 étages
+  iM2: { src: './d_b_iABC.js', scene: 1, w: 10, d: 8.6, h: 13.2 },     // palazzo à bossage, étage noble à balcon filant
+  iM3: { src: './d_b_iABC.js', scene: 2, w: 10, d: 8.6, h: 16.4 },     // immeuble haut à arcades et balcons de pierre
 };
 const cache = {};
 
@@ -28,7 +31,8 @@ function gardeFous(m) {
 function charge(src) {
   return cache[src] ||= import(src).then(mod => new Promise((ok, ko) => {
     const t = atob(mod.default), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i);
-    new GLTFLoader().parse(a.buffer, '', gl => { const vus = new Set(); for (const sc of gl.scenes) sc.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!vus.has(m)) { vus.add(m); gardeFous(m); } }); ok(gl.scenes); }, ko);
+    const cib = window.createImageBitmap; window.createImageBitmap = undefined; // images décodées par TextureLoader : le décodage ImageBitmap restait parfois bloqué en parallèle d'autres chargements
+    try { new GLTFLoader().parse(a.buffer, '', gl => { const vus = new Set(); for (const sc of gl.scenes) sc.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!vus.has(m)) { vus.add(m); gardeFous(m); } }); ok(gl.scenes); }, ko); } finally { window.createImageBitmap = cib; }
   }));
 }
 
@@ -40,7 +44,7 @@ function pose(e, M) {
 }
 
 // teinte d'enduit propre à chaque immeuble, tirée de la couleur prévue par le plan (douce : la texture est déjà rosée)
-function teinte(t) { if (t == null) return new THREE.Color(1, 1, 1); const c = new THREE.Color(t), m = Math.max(c.r, c.g, c.b) || 1; return c.multiplyScalar(1 / m).lerp(new THREE.Color(1, 1, 1), .35); }
+function teinte(t) { if (t == null) return new THREE.Color(1, 1, 1); const c = new THREE.Color(t), m = Math.max(c.r, c.g, c.b) || 1; return c.multiplyScalar(1 / m).lerp(new THREE.Color(1, .95, .84), .65); } // teinte adoucie et réchauffée : compense l'enduit rosé, plus de mauve-brun à l'ombre
 
 // place les modèles d'une ville dans son groupe ; liste = [{ k, x0, x1, z0, z1, h, face, tint }]
 export async function poseModeles(group, liste) {

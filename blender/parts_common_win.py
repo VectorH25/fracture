@@ -40,7 +40,7 @@ def dormer(x, arched=False):
             bm.faces.new(v if sx > 0 else v[::-1]); parts['zinc'].append(bm)
         poly_prism('zinc', [(x - ww / 2 - .15, zb + wh), (x + ww / 2 + .15, zb + wh), (x, zb + wh + .55)], .05, yf)
 def chimney(x, zinc=False):
-    if zinc: box('zinc', .7, .8, 2.2, x, .35, H + RISE - 1.0); box('zinc', .9, 1.0, .1, x, .35, H + RISE + 1.2)
+    if zinc: box('zinc', .7, .8, 2.2, x, .35, H + ROOFUP + RISE - 1.0); box('zinc', .9, 1.0, .1, x, .35, H + ROOFUP + RISE + 1.2)
     else:
-        box('brique', .8, .95, 2.4, x, .4, H + RISE - 1.0); box('pierre', 1.0, 1.15, .14, x, .4, H + RISE + 1.4)
-        for dx in (-.18, .18): box('brique', .2, .2, .3, x + dx, .4, H + RISE + 1.54)
+        box('brique', .8, .95, 2.4, x, .4, H + ROOFUP + RISE - 1.0); box('pierre', 1.0, 1.15, .14, x, .4, H + ROOFUP + RISE + 1.4)
+        for dx in (-.18, .18): box('brique', .2, .2, .3, x + dx, .4, H + ROOFUP + RISE + 1.54)

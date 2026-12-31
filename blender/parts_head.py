@@ -7,10 +7,12 @@ from mathutils import Vector, Matrix
 import os as _o
 OUT = _o.environ.get('OUT', '/home/claude/pont1/pont1.glb'); STYLE = _o.environ.get('STYLE', 'P')
 TEX = '/home/claude/pont1/tex/'
-W, D, G, F, NF = float(_o.environ.get('W', 22.8)), float(_o.environ.get('D', 11.4)), 3.9, 3.05, int(_o.environ.get('NF', 3))
-H = G + NF * F                      # 13,05 : corniche
-RISE = min(5.2, D * .36)            # 4,1 : pente identique au toit praticable du jeu
+W, D, G, F, NF = float(_o.environ.get('W', 22.8)), float(_o.environ.get('D', 11.4)), float(_o.environ.get('G', 3.9)), float(_o.environ.get('F', 3.05)), int(_o.environ.get('NF', 3))
+SUF = _o.environ.get('SUF', '')
+H = G + NF * F                      # corniche
+RISE = float(_o.environ['RISE']) if 'RISE' in _o.environ else min(5.2, D * .36)  # pente identique au toit praticable du jeu
 OV = .45                            # débord d'avant-toit
+ROOFUP, SP = float(_o.environ.get('ROOFUP', 0)), D / 2 + float(_o.environ.get('ROOFPAD', 0))
 FY = -D / 2                         # plan de la façade principale
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -38,10 +40,10 @@ def srgb(h):
     return tuple((v / 12.92) if v <= .04045 else (((v + .055) / 1.055) ** 2.4) for v in c)
 
 M = {
-    'enduit': mat('enduit', tex='enduit_c.jpg', nor='enduit_n.jpg', rough=.93),
-    'pierre': mat('pierre', tex='pierre_c.jpg', nor='pierre_n.jpg', rough=.9),
+    'enduit': mat('enduit', tex='enduit'+SUF+'_c.jpg', nor='enduit'+SUF+'_n.jpg', rough=.93),
+    'pierre': mat('pierre', tex='pierre'+SUF+'_c.jpg', nor='pierre'+SUF+'_n.jpg', rough=.9),
     'tuile': mat('tuile', tex='tuile_c.jpg', nor='tuile_n.jpg', rough=.86),
-    'volet': mat('volet', tex='volet_c.jpg', rough=.8),
+    'volet': mat('volet', tex='volet'+SUF+'_c.jpg', rough=.8),
     'brique': mat('brique', tex='brique_c.jpg', rough=.9),
     'zinc': mat('metal_zinc', col=srgb(0x9aa1a6), rough=.55, metal=.6),
     'fer': mat('metal_fer', col=srgb(0x1c1c1e), rough=.6, metal=.5),
@@ -92,7 +94,7 @@ def arch_glass(m, cx, z0, zs, r, y0, seg=12):
 box('enduit', W, D, H, 0, 0, 0)
 # pignons (triangles sous le toit)
 for sx in (-1, 1):
-    poly = [(-D / 2, H), (D / 2, H), (0, H + RISE)]
+    poly = [(-D / 2, H), (D / 2, H), (0, H + ROOFUP + RISE)]
     bm = bmesh.new(); vs = [bm.verts.new((sx * W / 2, y, z)) for y, z in poly]; bm.faces.new(vs if sx > 0 else vs[::-1])
     r = bmesh.ops.extrude_face_region(bm, geom=list(bm.faces)); nv = [e for e in r['geom'] if isinstance(e, bmesh.types.BMVert)]
     bmesh.ops.translate(bm, vec=(-sx * .3, 0, 0), verts=nv); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); parts['enduit'].append(bm)

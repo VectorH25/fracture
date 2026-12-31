@@ -532,11 +532,15 @@ export function buildTown(scene, K, city = 'pontarlier') {
       const defs = { rev: [rev, M({ map: tl('ph_jaune_c'), color: 0xf2e6d2 }), 0], vit: [new THREE.PlaneGeometry(1, 1).translate(0, 0, -D + .02), M({ map: tl('ph_fenetre_c'), roughness: .35, metalness: .1, emissive: 0x18120c }), 0], vit2: [new THREE.PlaneGeometry(1, 1).translate(0, 0, -D + .02), M({ map: tl('ph_fenetre2_c'), roughness: .35, metalness: .1, emissive: 0x18120c }), 0],
         cad: [frame, M({ roughness: .7 }), 0], app: [box(1.22, .06, .2, 0, -.5 - .03, .07), M({ map: tl('ph_pierre_c'), color: 0xe8e0d0 }), 1], lin: [box(1.3, .1, .08, 0, .5 + .05, .03), M({ map: tl('ph_pierre_c'), color: 0xe8e0d0 }), 1], vol: [box(.5, 1, .035, 0, 0, 0), M({ map: vol, roughness: .7 }), 1],
         porte: [new THREE.PlaneGeometry(1, 1).translate(0, 0, -D + .03), M({ map: tl('ph_fenetre2_c'), color: 0x8a6a4a, roughness: .8 }), 0], bout: [new THREE.PlaneGeometry(1, 1).translate(0, 0, -D + .02), M({ map: tl('ph_fenetre_c'), color: 0xffe2b8, emissive: 0x3a2a18, roughness: .3, metalness: .2 }), 0] };
-      const add = (k, m, col) => { const e = m.elements, key = Math.floor(e[12] / 48) + ',' + Math.floor(e[14] / 48); ((P[k] ||= {})[key] ||= []).push([m.clone(), col]); };
+      const add = (k, m, col) => { if (K.mute) return; const e = m.elements, key = Math.floor(e[12] / 48) + ',' + Math.floor(e[14] / 48); ((P[k] ||= {})[key] ||= []).push([m.clone(), col]); };
       return { T, add, build(grp) { let n = 0; for (const k in P) for (const key in P[k]) { const L = P[k][key], [g, mt, sh] = defs[k], im = new THREE.InstancedMesh(g, mt, L.length), c = new THREE.Color(); L.forEach(([m, cl], i) => { im.setMatrixAt(i, m); im.setColorAt(i, c.setHex(cl ?? 0xffffff)); }); im.castShadow = !!sh; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im); n += L.length; } return n; } }; })() : null;
     const itaBld = (x0, x1, z0, z1, faces, fl) => {
       const G = 3.6, F = 3.2, h = G + fl * F, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, Dd = z1 - z0, az = faces[0] === 'e' || faces[0] === 'w';
       col(cx, h / 2, cz, W, h, Dd);
+      { // immeuble remplacé par un vrai modèle 3D méditerranéen (collisions, toit praticable et tirages aléatoires inchangés)
+        const along = az ? Dd : W, dep = az ? W : Dd, gk = { 2: 'iM1', 3: 'iM2', 4: 'iM3' }[fl];
+        if (gk && along >= 6.5 && along <= 13.5 && dep >= 7.5 && dep <= 9.8) { let sd = (Math.abs(Math.round(x0 * 7.3 + z0 * 13.1)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+          K.mute = 1; GLBS.push({ k: gk, x0, x1, z0, z1, h, face: faces[0], tint: [0xf0c890, 0xe8b07a, 0xf2d6a8, 0xdc9a6a, 0xf6e2c0, 0xe4a878][hr() * 6 | 0] }); } }
       const wm = ['ph_jaune', 'ph_jaune', 'ph_rouge', 'ph_abime', 'ph_brique', 'ph_jaune'][rnd(6) | 0], tint = wm === 'ph_jaune' ? [0xffffff, 0xfff0dc, 0xffe2c4, 0xf4e8d0][rnd(4) | 0] : C(0xffffff, .92 + rnd() * .1), uo = rnd() * 7;
       const shut = [0x3e5a3c, 0x4a6a48, 0x5a4030, 0x6a6a5e, 0x3a4a3a][rnd(5) | 0], wood = [0x5a3a24, 0x3e2a1c, 0x6a4a30][rnd(3) | 0], vid = rnd() < .5 ? 'vit' : 'vit2';
       for (const f of ['n', 's', 'e', 'w']) { const q = face(x0, x1, z0, z1, f), L = q.L, street = faces.includes(f), sh = new THREE.Shape(); sh.moveTo(-L / 2, 0); sh.lineTo(L / 2, 0); sh.lineTo(L / 2, h); sh.lineTo(-L / 2, h); sh.closePath();
@@ -555,6 +559,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
       put('plain', new THREE.BoxGeometry(W + 1.1, .12, Dd + 1.1), M4(cx, h - .02, cz), 0x4a3426); // avant-toit débordant
       roof(x0 - .5, x1 + .5, z0 - .5, z1 + .5, h + .1, Math.min(S.rise, (az ? W : Dd) * S.pitch), C(0xffffff, .85 + rnd() * .2), az, 'ph_toit');
       if (rnd() < .35) { const ccx = x0 + W * (.2 + rnd() * .6), ccz = z0 + Dd * (.2 + rnd() * .6); B('ph_brique', .6, 1.5, .6, ccx, h + .5, ccz, { c: 0xffffff, s: 1.2 }); B('slab', .8, .1, .8, ccx, h + 2, ccz, { c: 0x9a8a78 }); }
+      K.mute = 0;
     };
     // habillage méditerranéen (visuel seulement, aucune collision, tirage isolé) : soubassement, pilastres d'angle, bandeau, arcs aveugles autour des portes, couronnement, pots de fleurs aux balcons
     const MED = ['alg', 'tun', 'val', 'kra', 'nyc'].includes(k), ARC = new Map();
