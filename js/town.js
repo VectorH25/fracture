@@ -540,7 +540,12 @@ export function buildTown(scene, K, city = 'pontarlier') {
       { // immeuble remplacé par un vrai modèle 3D méditerranéen (collisions, toit praticable et tirages aléatoires inchangés)
         const along = az ? Dd : W, dep = az ? W : Dd, gk = { 2: 'iM1', 3: 'iM2', 4: 'iM3' }[fl];
         if (gk && along >= 6.5 && along <= 13.5 && dep >= 7.5 && dep <= 9.8) { let sd = (Math.abs(Math.round(x0 * 7.3 + z0 * 13.1)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-          K.mute = 1; GLBS.push({ k: gk, x0, x1, z0, z1, h, face: faces[0], tint: [0xf0c890, 0xe8b07a, 0xf2d6a8, 0xdc9a6a, 0xf6e2c0, 0xe4a878][hr() * 6 | 0] }); } }
+          const tint = [0xf0c890, 0xe8b07a, 0xf2d6a8, 0xdc9a6a, 0xf6e2c0, 0xe4a878][hr() * 6 | 0]; let k = gk; /* variantes 3 étages : angle, maison étroite à loggia, brique rouge */
+          { const r = hr(), r2 = hr(), angle = faces.length >= 2 && r < .45;
+            if (fl === 3) k = angle ? 'iM4' : along <= 8.6 ? 'iM5' : r2 < .4 ? 'iM6' : 'iM2';
+            else if (fl === 2) k = r2 < .4 ? 'iM7' : 'iM1';
+            else if (fl === 4) k = angle ? 'iM8' : 'iM3'; }
+          K.mute = 1; GLBS.push({ k, x0, x1, z0, z1, h, face: faces[0], tint: k === 'iM6' || k === 'iM7' ? [0xffffff, 0xf4e4dc, 0xffe8d8][hr() * 3 | 0] : tint }); } }
       const wm = ['ph_jaune', 'ph_jaune', 'ph_rouge', 'ph_abime', 'ph_brique', 'ph_jaune'][rnd(6) | 0], tint = wm === 'ph_jaune' ? [0xffffff, 0xfff0dc, 0xffe2c4, 0xf4e8d0][rnd(4) | 0] : C(0xffffff, .92 + rnd() * .1), uo = rnd() * 7;
       const shut = [0x3e5a3c, 0x4a6a48, 0x5a4030, 0x6a6a5e, 0x3a4a3a][rnd(5) | 0], wood = [0x5a3a24, 0x3e2a1c, 0x6a4a30][rnd(3) | 0], vid = rnd() < .5 ? 'vit' : 'vit2';
       for (const f of ['n', 's', 'e', 'w']) { const q = face(x0, x1, z0, z1, f), L = q.L, street = faces.includes(f), sh = new THREE.Shape(); sh.moveTo(-L / 2, 0); sh.lineTo(L / 2, 0); sh.lineTo(L / 2, h); sh.lineTo(-L / 2, h); sh.closePath();

@@ -16,3 +16,11 @@ def stone_balcony(x, z, w=1.9):
     while xx <= x + w / 2: box('fer', .025, .025, .92, xx, FY - .6, z + .14); xx += .12
 def pediment(x, z):
     poly_prism('pierre', [(x - .78, z), (x + .78, z), (x, z + .42)], .1, FY)
+def side_window_sh(y, z, sx, wh=1.55):
+    side_window(y, z, sx, wh)
+    xw = sx * W / 2
+    for sy in (-1, 1): box('volet', .05, .46, wh + .05, xw + sx * .03, y + sy * (.5 + .17 + .23), z - .02)
+def side_shop(y, sx, w=2.2):
+    xw = sx * W / 2
+    box('verre', .04, w, 2.3, xw + sx * .02, y, .5); box('pierre', .14, w + .4, .3, xw + sx * .07, y, 2.8)
+    for sy in (-1, 1): box('pierre', .14, .22, 2.8, xw + sx * .07, y + sy * (w / 2 + .11), 0)

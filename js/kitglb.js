@@ -15,6 +15,11 @@ const MODELES = {
   iM1: { src: './d_b_iABC.js', scene: 0, w: 10, d: 8.6, h: 10 },       // Castelrosso : maison à arcades, 2 étages
   iM2: { src: './d_b_iABC.js', scene: 1, w: 10, d: 8.6, h: 13.2 },     // palazzo à bossage, étage noble à balcon filant
   iM3: { src: './d_b_iABC.js', scene: 2, w: 10, d: 8.6, h: 16.4 },     // immeuble haut à arcades et balcons de pierre
+  iM4: { src: './d_b_iABC.js', scene: 3, w: 10, d: 8.6, h: 13.2 },     // immeuble d'angle : façades complètes sur deux rues, balcon d'angle
+  iM5: { src: './d_b_iABC.js', scene: 4, w: 6.5, d: 8.6, h: 13.2 },    // maison étroite à loggia sous le toit
+  iM6: { src: './d_b_iABC.js', scene: 5, w: 10, d: 8.6, h: 13.2 },     // façade de brique rouge à encadrements de pierre
+  iM7: { src: './d_b_iABC.js', scene: 6, w: 10, d: 8.6, h: 10 },       // brique rouge, 2 étages
+  iM8: { src: './d_b_iABC.js', scene: 7, w: 10, d: 8.6, h: 16.4 },     // immeuble d'angle, 4 étages
 };
 const cache = {};
 
