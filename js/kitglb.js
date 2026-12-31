@@ -5,6 +5,7 @@
 // Garde-fous PBR : pierre, enduit, tuiles mates, aucun effet miroir.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // dimensions nominales (mètres) : largeur le long de la façade, profondeur, hauteur de corniche ; scene = n° de scène dans le fichier
 const MODELES = {
@@ -26,14 +27,14 @@ const MODELES = {
   nyF: { src: './d_b_nyc.js', scene: 'nyF', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // escalier de secours
   nyC: { src: './d_b_nyc.js', scene: 'nyC', w: 3, d: .6, h: 1.1, cell: 130, ombre: 0 },   // corniche de pierre
   nyK: { src: './d_b_nyc.js', scene: 'nyK', w: 3, d: .6, h: 1.2, cell: 130, ombre: 0 },   // couronnement de tour de verre
-  iM1: { src: './d_b_iABC.js', scene: 0, w: 10, d: 8.6, h: 10 },       // Castelrosso : maison à arcades, 2 étages
-  iM2: { src: './d_b_iABC.js', scene: 1, w: 10, d: 8.6, h: 13.2 },     // palazzo à bossage, étage noble à balcon filant
-  iM3: { src: './d_b_iABC.js', scene: 2, w: 10, d: 8.6, h: 16.4 },     // immeuble haut à arcades et balcons de pierre
-  iM4: { src: './d_b_iABC.js', scene: 3, w: 10, d: 8.6, h: 13.2 },     // immeuble d'angle : façades complètes sur deux rues, balcon d'angle
-  iM5: { src: './d_b_iABC.js', scene: 4, w: 6.5, d: 8.6, h: 13.2 },    // maison étroite à loggia sous le toit
-  iM6: { src: './d_b_iABC.js', scene: 5, w: 10, d: 8.6, h: 13.2 },     // façade de brique rouge à encadrements de pierre
-  iM7: { src: './d_b_iABC.js', scene: 6, w: 10, d: 8.6, h: 10 },       // brique rouge, 2 étages
-  iM8: { src: './d_b_iABC.js', scene: 7, w: 10, d: 8.6, h: 16.4 },     // immeuble d'angle, 4 étages
+  iM1: { src: './d_b_iABC.js', scene: 0, w: 10, d: 8.6, h: 10, cell: 180 },       // Castelrosso : maison à arcades, 2 étages
+  iM2: { src: './d_b_iABC.js', scene: 1, w: 10, d: 8.6, h: 13.2, cell: 180 },     // palazzo à bossage, étage noble à balcon filant
+  iM3: { src: './d_b_iABC.js', scene: 2, w: 10, d: 8.6, h: 16.4, cell: 180 },     // immeuble haut à arcades et balcons de pierre
+  iM4: { src: './d_b_iABC.js', scene: 3, w: 10, d: 8.6, h: 13.2, cell: 180 },     // immeuble d'angle : façades complètes sur deux rues, balcon d'angle
+  iM5: { src: './d_b_iABC.js', scene: 4, w: 6.5, d: 8.6, h: 13.2, cell: 180 },    // maison étroite à loggia sous le toit
+  iM6: { src: './d_b_iABC.js', scene: 5, w: 10, d: 8.6, h: 13.2, cell: 180 },     // façade de brique rouge à encadrements de pierre
+  iM7: { src: './d_b_iABC.js', scene: 6, w: 10, d: 8.6, h: 10, cell: 180 },       // brique rouge, 2 étages
+  iM8: { src: './d_b_iABC.js', scene: 7, w: 10, d: 8.6, h: 16.4, cell: 180 },     // immeuble d'angle, 4 étages
 };
 const cache = {};
 
@@ -47,11 +48,27 @@ function gardeFous(m) {
   m.needsUpdate = true;
 }
 
+
+// les matières unies (fer, zinc, verre, métaux sans texture) d'une scène sont fusionnées en une seule géométrie à couleurs de sommets :
+// un appel de dessin au lieu de trois par type d'immeuble
+const UNIE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .3, envMapIntensity: .4, name: 'unie' });
+function fusionneUnies(sc) {
+  sc.updateMatrixWorld(true); const L = [];
+  sc.traverse(o => { if (o.isMesh && !o.material.map && !/brut|enduit/i.test(o.material.name || '')) L.push(o); });
+  if (L.length < 2) return;
+  const gs = L.map(o => { const g = o.geometry.clone().applyMatrix4(o.matrixWorld), n = g.attributes.position.count, c = new Float32Array(n * 3), col = o.material.color;
+    for (let i = 0; i < n; i++) { c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; }
+    for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal') g.deleteAttribute(a);
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g.index ? g.toNonIndexed() : g; });
+  const m = new THREE.Mesh(mergeGeometries(gs), UNIE); m.name = 'unie';
+  for (const o of L) o.parent.remove(o); sc.add(m); sc.updateMatrixWorld(true);
+}
+
 function charge(src) {
   return cache[src] ||= import(src).then(mod => new Promise((ok, ko) => {
     const t = atob(mod.default), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i);
     const cib = window.createImageBitmap; window.createImageBitmap = undefined; // images décodées par TextureLoader : le décodage ImageBitmap restait parfois bloqué en parallèle d'autres chargements
-    try { new GLTFLoader().parse(a.buffer, '', gl => { const vus = new Set(); for (const sc of gl.scenes) sc.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!vus.has(m)) { vus.add(m); gardeFous(m); } }); ok(gl.scenes); }, ko); } finally { window.createImageBitmap = cib; }
+    try { new GLTFLoader().parse(a.buffer, '', gl => { const vus = new Set(); for (const sc of gl.scenes) sc.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!vus.has(m)) { vus.add(m); gardeFous(m); } }); for (const sc of gl.scenes) fusionneUnies(sc); ok(gl.scenes); }, ko); } finally { window.createImageBitmap = cib; }
   }));
 }
 
@@ -73,16 +90,20 @@ export async function poseModeles(group, liste) {
     try {
       const scs = await charge(M.src), sc = typeof M.scene === 'string' ? scs.find(x => x.name === M.scene) : scs[M.scene]; sc.updateMatrixWorld(true);
       const paquets = {}; for (const e of L) (paquets[M.cell ? Math.floor((e.x0 + e.x1) / 2 / M.cell) + ',' + Math.floor((e.z0 + e.z1) / 2 / M.cell) : 0] ||= []).push(e);
-      for (const P of Object.values(paquets)) {
-        const mats = P.map(e => pose(e, M)), tm = new THREE.Matrix4();
-        sc.traverse(o => {
-          if (!o.isMesh) return;
+      const tm = new THREE.Matrix4(), poses = new Map(L.map(e => [e, pose(e, M)]));
+      sc.traverse(o => {
+        if (!o.isMesh) return;
+        const tris = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+        /* découpage par cellules seulement pour les maillages lourds (pierre, ferronnerie) : les maillages légers restent en un seul appel de dessin */
+        const groupes = M.cell && tris * L.length > 40000 ? Object.values(paquets) : [L];
+        for (const P of groupes) {
           const nm = o.material.name || '', im = new THREE.InstancedMesh(o.geometry, o.material, P.length), teint = /enduit/i.test(nm), brut = /brut/i.test(nm);
-          P.forEach((e, i) => { im.setMatrixAt(i, tm.multiplyMatrices(mats[i], o.matrixWorld)); if (teint) im.setColorAt(i, teinte(e.tint)); else if (brut) im.setColorAt(i, new THREE.Color(e.c2 ?? 0xffffff)); });
+          P.forEach((e, i) => { im.setMatrixAt(i, tm.multiplyMatrices(poses.get(e), o.matrixWorld)); if (teint) im.setColorAt(i, teinte(e.tint)); else if (brut) im.setColorAt(i, new THREE.Color(e.c2 ?? 0xffffff)); });
           im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-          im.castShadow = M.ombre !== 0; im.receiveShadow = true; im.computeBoundingSphere(); im.userData.glb = k; group.add(im);
-        });
-      }
+          im.castShadow = M.ombre !== 0 && /enduit|tuile/i.test(nm); /* seuls les murs et le toit portent ombre : les détails n'alourdissent pas la passe d'ombre */
+          im.receiveShadow = true; im.computeBoundingSphere(); im.userData.glb = k; group.add(im);
+        }
+      });
     } catch (err) { console.error('[kitglb] modèle', k, err); }
   }
 }

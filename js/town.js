@@ -95,7 +95,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
       if (gk && !ent) { K.mute = 1; GLBS.push({ k: gk, x0, x1, z0, z1, h: 3.9 + fl * 3.05, face: faces[0], tint }); }
       else if (!gk && city === 'pontarlier' && !ent && !o.blind && (fl === 2 || fl === 3)) { /* rues secondaires : la façade est découpée en travées de ~10 m, chacune un modèle 3D ; générateur isolé */
         const along = az ? z1 - z0 : x1 - x0, dep = az ? x1 - x0 : z1 - z0;
-        if (along >= 7 && dep >= 7.5 && dep <= 21) { let sd = (Math.abs(Math.round(x0 * 11.7 + z0 * 5.3 + fl)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+        if (along >= 7 && dep >= 7.5 && dep <= 21) { let sd = (Math.abs(Math.round(x0 * 11.7 + z0 * 5.3 + fl)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; hr(); hr(); /* premiers tirages d'une petite graine biaisés : écartés */
           const pal = [tint, tint, 0xe8d8b8, 0xdccbaa, 0xf0e2c8, 0xe2caa2], segs = [], ws = []; /* largeurs de travées : ~10 m, parfois une maison étroite (~6,5 m) sur les 3 étages */
           { let rest = along; while (rest > 0.1) { const w = fl === 3 && rest >= 13 && hr() < .3 ? 6.5 : 10.5; if (rest - w < 5) { ws.push(rest); break; } ws.push(w); rest -= w; } }
           const n = ws.length, sumw = ws.reduce((a, b) => a + b, 0), corner = {};
@@ -554,7 +554,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
       col(cx, h / 2, cz, W, h, Dd);
       { // immeuble remplacé par un vrai modèle 3D méditerranéen (collisions, toit praticable et tirages aléatoires inchangés)
         const along = az ? Dd : W, dep = az ? W : Dd, gk = { 2: 'iM1', 3: 'iM2', 4: 'iM3' }[fl];
-        if (gk && along >= 6.5 && along <= 13.5 && dep >= 7.5 && dep <= 9.8) { let sd = (Math.abs(Math.round(x0 * 7.3 + z0 * 13.1)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+        if (gk && along >= 6.5 && along <= 13.5 && dep >= 7.5 && dep <= 9.8) { let sd = (Math.abs(Math.round(x0 * 7.3 + z0 * 13.1)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; hr(); hr(); /* premiers tirages d'une petite graine biaisés : écartés */
           const tint = [0xf0c890, 0xe8b07a, 0xf2d6a8, 0xdc9a6a, 0xf6e2c0, 0xe4a878][hr() * 6 | 0]; let k = gk; /* variantes 3 étages : angle, maison étroite à loggia, brique rouge */
           { const r = hr(), r2 = hr(), angle = faces.length >= 2 && r < .45;
             if (fl === 3) k = angle ? 'iM4' : along <= 8.6 ? 'iM5' : r2 < .4 ? 'iM6' : 'iM2';

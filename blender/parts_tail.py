@@ -26,6 +26,14 @@ for k, lst in parts.items():
         me = bpy.data.meshes.new('tmp'); bm.to_mesh(me); big.from_mesh(me); bpy.data.meshes.remove(me); bm.free()
     if k == 'volet': shutter_uv(big)
     else: box_uv(big, REP.get(k) or 2.)
+    # faces invisibles retirées : face avant noyée dans le volume plein du mur, dessous au ras du sol, facettes minuscules
+    big.normal_update(); kill = []
+    for f in big.faces:
+        c = f.calc_center_median(); q = c + f.normal * .02
+        if abs(q.x) < W / 2 - .001 and abs(q.y) < D / 2 - .001 and .001 < q.z < H - .001 and k != 'enduit': kill.append(f)
+        elif f.normal.z < -.9 and c.z < .02: kill.append(f)
+        elif f.calc_area() < .0025: kill.append(f)
+    bmesh.ops.delete(big, geom=kill, context='FACES')
     bmesh.ops.triangulate(big, faces=big.faces)
     tot += len(big.faces)
     me = bpy.data.meshes.new(k); big.to_mesh(me); big.free()
