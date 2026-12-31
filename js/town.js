@@ -96,11 +96,17 @@ export function buildTown(scene, K, city = 'pontarlier') {
       else if (!gk && city === 'pontarlier' && !ent && !o.blind && (fl === 2 || fl === 3)) { /* rues secondaires : la façade est découpée en travées de ~10 m, chacune un modèle 3D ; générateur isolé */
         const along = az ? z1 - z0 : x1 - x0, dep = az ? x1 - x0 : z1 - z0;
         if (along >= 7 && dep >= 7.5 && dep <= 21) { let sd = (Math.abs(Math.round(x0 * 11.7 + z0 * 5.3 + fl)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-          const n = Math.max(1, Math.round(along / 10.5)), sl = along / n, pal = [tint, tint, 0xe8d8b8, 0xdccbaa, 0xf0e2c8, 0xe2caa2], segs = [];
-          const cf = {}; if (n > 1) for (const f2 of faces.slice(1)) { if (az ? f2 === 'n' : f2 === 'w') cf[0] = f2; else if (az ? f2 === 's' : f2 === 'e') cf[n - 1] = f2; } /* travée d'angle tournée vers la rue latérale */
-          for (let i = 0; i < n; i++) { if (fl === 3 && i + 1 < n && !cf[i] && !cf[i + 1] && hr() < .45) { segs.push(['pont1', i, 2]); i++; } else segs.push([fl === 3 ? 'pA' : (hr() < .5 ? 'pB' : 'pC'), i, 1]); }
+          const pal = [tint, tint, 0xe8d8b8, 0xdccbaa, 0xf0e2c8, 0xe2caa2], segs = [], ws = []; /* largeurs de travées : ~10 m, parfois une maison étroite (~6,5 m) sur les 3 étages */
+          { let rest = along; while (rest > 0.1) { const w = fl === 3 && rest >= 13 && hr() < .3 ? 6.5 : 10.5; if (rest - w < 5) { ws.push(rest); break; } ws.push(w); rest -= w; } }
+          const n = ws.length, sumw = ws.reduce((a, b) => a + b, 0), corner = {};
+          if (n > 1) for (const f2 of faces.slice(1)) { if (az ? f2 === 'n' : f2 === 'w') corner[0] = 1; else if (az ? f2 === 's' : f2 === 'e') corner[n - 1] = 1; }
+          else if (faces.length > 1 && faces.slice(1).some(f2 => (az ? 'ns' : 'ew').includes(f2))) corner[0] = 1;
+          for (let i = 0; i < n; i++) { if (corner[i]) { segs.push([fl === 3 ? 'pD' : 'pG', i, 1]); continue; }
+            if (fl === 3 && i + 1 < n && !corner[i + 1] && ws[i] > 8 && ws[i + 1] > 8 && hr() < .4) { segs.push(['pont1', i, 2]); i++; continue; }
+            segs.push([fl === 3 ? (ws[i] < 8 ? 'pE' : 'pA') : (r => r < .35 ? 'pB' : r < .65 ? 'pC' : 'pF')(hr()), i, 1]); }
+          const cf = {}; /* l'immeuble d'angle a deux flancs à volets : il garde l'orientation de la rue principale */
           K.mute = 1;
-          for (const [k, i, w] of segs) { const a0 = (az ? z0 : x0) + i * sl, a1 = a0 + w * sl, c = pal[hr() * pal.length | 0];
+          for (const [k, i, w] of segs) { const off = ws.slice(0, i).reduce((a, b) => a + b, 0), a0 = (az ? z0 : x0) + off * along / sumw, a1 = a0 + ws.slice(i, i + w).reduce((a, b) => a + b, 0) * along / sumw, c = pal[hr() * pal.length | 0];
             GLBS.push(az ? { k, x0, x1, z0: a0, z1: a1, h: 3.9 + fl * 3.05, face: cf[i] || faces[0], tint: c } : { k, x0: a0, x1: a1, z0, z1, h: 3.9 + fl * 3.05, face: cf[i] || faces[0], tint: c }); } } } }
     if (ent) shell(x0, x1, z0, z1, fl, G, F, h, main, tint, o); else B(o.ash ? 'ash' : 'plas', x1 - x0, h, z1 - z0, (x0 + x1) / 2, 0, (z0 + z1) / 2, { c: tint, hit: 1, s: 4 });
     const rc = [0x7a3426, 0x6b3a2c, 0x5e4038, 0x84402c][rnd(4) | 0], rise = Math.min(5.2, (az ? x1 - x0 : z1 - z0) * .36); if (o.flat) B('slab', x1 - x0 + .3, .55, z1 - z0 + .3, (x0 + x1) / 2, h, (z0 + z1) / 2, { c: C(tint, .82) }); else roof(x0, x1, z0, z1, h, rise, rc, az);

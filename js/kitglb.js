@@ -12,6 +12,10 @@ const MODELES = {
   pA: { src: './d_b_pABC.js', scene: 0, w: 10, d: 14.4, h: 13.05 },   // immeuble 3 étages, arcade de boutique, petit balcon
   pB: { src: './d_b_pABC.js', scene: 1, w: 10, d: 14.4, h: 10 },      // maison à lucarnes, vitrine droite
   pC: { src: './d_b_pABC.js', scene: 2, w: 10, d: 14.4, h: 10 },      // immeuble à galerie couverte
+  pD: { src: './d_b_pABC.js', scene: 3, w: 10, d: 14.4, h: 13.05 },   // immeuble d'angle, 3 étages : façades à volets sur les deux flancs
+  pE: { src: './d_b_pABC.js', scene: 4, w: 6.5, d: 14.4, h: 13.05 },   // maison étroite, 3 étages
+  pF: { src: './d_b_pABC.js', scene: 5, w: 10, d: 14.4, h: 10 },       // façade à pans de pierre de taille, 2 étages
+  pG: { src: './d_b_pABC.js', scene: 6, w: 10, d: 14.4, h: 10 },       // immeuble d'angle, 2 étages
   iM1: { src: './d_b_iABC.js', scene: 0, w: 10, d: 8.6, h: 10 },       // Castelrosso : maison à arcades, 2 étages
   iM2: { src: './d_b_iABC.js', scene: 1, w: 10, d: 8.6, h: 13.2 },     // palazzo à bossage, étage noble à balcon filant
   iM3: { src: './d_b_iABC.js', scene: 2, w: 10, d: 8.6, h: 16.4 },     // immeuble haut à arcades et balcons de pierre
