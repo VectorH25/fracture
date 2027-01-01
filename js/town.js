@@ -54,14 +54,22 @@ export function buildTown(scene, K, city = 'pontarlier') {
   };
   const SHUT = city === 'pontarlier' ? [0x8a5a64, 0x7a4e58, 0x94646c, 0x6e4a52, 0x9a7078] : [0x55646b, 0x6d5a48, 0x7a8a86, 0x8d2f24, 0x4b5a47]; let shop = 0;
   // maison praticable : murs percés de vraies fenêtres, planchers, escalier tournant d'étage en étage
+  // intérieurs (version minimale) : deux coques visitables par ville française reçoivent des vitres cassables, du mobilier et deux abris bas
+  const CIBLES = { pontarlier: [[-23, 15.2], [8.2, 69]], besancon: [[-24, 186], [7.5, 84]], belfort: [[-46, 6], [-47, 64]], montbeliard: [[-22, 98], [36, 86]],
+    ornans: [[-24, 114], [7.5, 102]], morteau: [[10, 98], [-22, 78]], mouthier: [[-64, -16], [-22.4, 46.4]], vaureal: [[-22, 118], [7, 38]] }[city] || [];
   function shell(x0, x1, z0, z1, fl, G, F, h, main, tint, o) {
     (pts.ent ||= []).push([x0, x1, z0, z1, fl, main]);
+    const cible = CIBLES.some(([a, b]) => Math.abs(a - x0) < .2 && Math.abs(b - z0) < .2);
     if (o.jail) { const cxx = (x0 + x1) / 2, czz = (z0 + z1) / 2, d = { s: [cxx, z1 - .15, 'x'], n: [cxx, z0 + .15, 'x'], e: [x1 - .15, czz, 'z'], w: [x0 + .15, czz, 'z'] }[main]; pts.jail = { door: d, inside: [[cxx - 2, czz + 3], [cxx, czz + 4], [cxx - 1.5, czz + 6], [cxx + .5, czz + 6.5]] }; }
     const T = .3, mat = o.ash ? 'ash' : 'plas', cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W = x1 - x0, D = z1 - z0;
     const seg = (side, u0, u1, y0, y1) => { if (u1 - u0 < .05 || y1 - y0 < .05) return; const m = (u0 + u1) / 2, l = u1 - u0; if (side === 's' || side === 'n') B(mat, l, y1 - y0, T, cx + m, y0, side === 's' ? z1 - T / 2 : z0 + T / 2, { c: tint, hit: 1, s: 4 }); else B(mat, T, y1 - y0, l, side === 'e' ? x1 - T / 2 : x0 + T / 2, y0, cz + m, { c: tint, hit: 1, s: 4 }); };
     for (const side of ['n', 's', 'e', 'w']) { const L = side === 'n' || side === 's' ? W : D, n = Math.max(1, Math.round(L / 2.7)), w = L / n, wins = Array.from({ length: n }, (_, i) => -L / 2 + w * (i + .5));
       if (side === main) { seg(side, -L / 2, -.75, 0, G); seg(side, .75, L / 2, 0, G); seg(side, -.75, .75, 2.5, G); } else seg(side, -L / 2, L / 2, 0, G);
       for (let k = 0; k < fl; k++) { const b = G + k * F; seg(side, -L / 2, L / 2, b, b + .75); seg(side, -L / 2, L / 2, b + 2.45, b + F); let a = -L / 2; for (const u of wins) { seg(side, a, u - .51, b + .75, b + 2.45); a = u + .51; } seg(side, a, L / 2, b + .75, b + 2.45); } }
+    if (cible) { /* vitres : une par baie d'étage (1,02 × 1,70 m), au milieu de l'épaisseur du mur ; aucune collision */
+      for (const side of ['n', 's', 'e', 'w']) { const L = side === 'n' || side === 's' ? W : D, n = Math.max(1, Math.round(L / 2.7)), w = L / n;
+        for (let k = 0; k < fl; k++) for (let i = 0; i < n; i++) { const u = -L / 2 + w * (i + .5), y = G + k * F + 1.6;
+          (pts.vitres ||= []).push(side === 's' ? [cx + u, y, z1 - T / 2, 'z'] : side === 'n' ? [cx + u, y, z0 + T / 2, 'z'] : side === 'e' ? [x1 - T / 2, y, cz + u, 'x'] : [x0 + T / 2, y, cz + u, 'x'], [x0, x1, z0, z1, G + k * F]); } } }
     B('plain', W - 2 * T, .04, D - 2 * T, cx, 0, cz, { c: 0x6a5a48 });
     const fw = main === 'w', lx0 = fw ? x1 - T - 2.4 : x0 + T, zs = z0 + T + .4, lane = j => ((j % 2 === 1) !== fw) ? [lx0 + 1.2, lx0 + 2.4] : [lx0, lx0 + 1.2], fz = j => j === 0 ? [zs, zs + 4.16] : [zs + .96, zs + 4.16];
     for (let j = 0; j < fl; j++) { const [la, lb] = lane(j), [za, zb] = fz(j), N = j === 0 ? 13 : 10, base = j === 0 ? 0 : G + (j - 1) * F, top = G + j * F, rise = (top - base) / N, run = (zb - za) / N, up = j % 2 === 0;
@@ -72,6 +80,18 @@ export function buildTown(scene, K, city = 'pontarlier') {
       // mobilier de l'étage
       const fx = fw ? x0 + T + 1.6 : x1 - T - 1.6, fzz = cz + rnd(-1, 1); B('plain', 1.4, .75, .8, fx, top, fzz, { c: 0x6a4a30, hit: 1 }); chaise(fx + (fw ? 1.1 : -1.1), top, fzz, fw ? H : -H); if (j % 2) B('plain', .4, 1.9, 1.6, fw ? x0 + T + .25 : x1 - T - .25, top, z1 - T - 1.5, { c: 0x5a4030, hit: 1 }); else B('plain', 1.8, .5, 1, fw ? x0 + T + 1.2 : x1 - T - 1.2, top, z1 - T - 1, { c: 0x8a7a6a, hit: 1 }); }
     B('plain', W - 2 * T, .15, D - 2 * T, cx, h - .15, cz, { c: 0x5a4a3a }); B('plain', 1.4, .75, .8, fw ? x0 + T + 1.6 : x1 - T - 1.6, 0, z1 - T - 1.2, { c: 0x6a4a30, hit: 1 }); chaise((fw ? x0 + T + 1.6 : x1 - T - 1.6) + (fw ? 1.05 : -1.05), 0, z1 - T - 1.2, fw ? H : -H); chaise(fw ? x0 + T + 1.6 : x1 - T - 1.6, 0, z1 - T - 2.05, 0);
+    if (cible) { /* mobilier décoratif (sans collision) et deux abris bas au rez-de-chaussée, côté opposé à l'escalier, à l'écart de la porte */
+      const FX = fw ? x0 + T + 1.2 : x1 - T - 1.2, off = Math.min(2.4, D / 2 - T - 2.3);
+      if (off >= 1.2) {
+        B('plain', 1.5, .92, .12, FX, 0, cz - off, { c: 0x5e4028, hit: 1 });                              // table renversée
+        B('plain', .9, .9, .9, FX, 0, cz + off, { c: 0x7a6238, hit: 1 }); B('plain', .6, .5, .6, FX + (fw ? .2 : -.2), .9, cz + off, { c: 0x6e5630 });   // caisses (la petite, posée dessus, reste décorative)
+      }
+      for (let k = 0; k < fl; k++) { const y = G + k * F, sx = fw ? x0 + T : x1 - T, sg = fw ? 1 : -1;
+        B('plain', 2.2, .02, 1.5, cx, y + .01, cz, { c: [0x7a2e2a, 0x2e4a6a, 0x5a6a3a][k % 3] });                    // tapis
+        B('plain', .9, .45, 2.0, sx + sg * .5, y, z0 + T + 1.4, { c: 0x4a5a6a }); B('plain', .25, .5, 2.0, sx + sg * .15, y + .45, z0 + T + 1.4, { c: 0x44525f });   // canapé
+        B('plain', .35, 1.8, 1.2, sx + sg * .2, y, z1 - T - 3.2, { c: 0x5a4030 }); for (let r = 0; r < 3; r++) B('plain', .28, .22, 1.0, sx + sg * .2, y + .35 + r * .5, z1 - T - 3.2, { c: [0x8a3a2a, 0x2a5a6a, 0xc8a050][r] });   // étagère et livres
+        B('plain', .12, 1.5, .12, sx + sg * .3, y, z0 + T + .3, { c: 0x2a2a2a }); B('plain', .4, .3, .4, sx + sg * .3, y + 1.5, z0 + T + .3, { c: 0xe8dcb0 });   // lampadaire
+      } }
   }
   // habillage alpin (visuel seulement, aucune collision) : chaînages d'angle en pierre de taille, soubassement, balcons de bois, chevrons d'avant-toit
   // villes comtoises en modèles 3D sans toit (le toit du jeu reste) : famille de façades et couleurs de volets
