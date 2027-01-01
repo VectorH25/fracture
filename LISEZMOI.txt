@@ -1,0 +1,7 @@
+FRACTURE : Dead Air
+
+Windows : double-cliquez sur LANCER_FRACTURE.bat (le jeu s ouvre dans votre navigateur).
+Mac / Linux : dans ce dossier, lancez  python3 -m http.server 8787  puis ouvrez http://localhost:8787
+
+Une connexion internet est necessaire au premier lancement (moteur 3D Three.js).
+Touches utiles : F8 rendu cinema, F3 compteur de performances.
