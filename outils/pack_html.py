@@ -38,7 +38,7 @@ besoin = []
 for racine, _, fs in os.walk(site):
     for f in fs:
         p = os.path.join(racine, f); k = os.path.relpath(p, site).replace(os.sep, '/')
-        if k in exclure or k.startswith('.'):
+        if k in exclure or k.startswith('.') or any(k.startswith(e) for e in exclure if e.endswith('/')):
             continue
         b = open(p, 'rb').read()
         if k.endswith('.js'):
