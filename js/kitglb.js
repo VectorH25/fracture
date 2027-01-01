@@ -141,6 +141,26 @@ function gardeFous(m) {
 // les matières unies (fer, zinc, verre, métaux sans texture) d'une scène sont fusionnées en une seule géométrie à couleurs de sommets :
 // un appel de dessin au lieu de trois par type d'immeuble
 const UNIE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .3, envMapIntensity: .4, name: 'unie' });
+// vitres : au lieu d'aplats noirs, un gris-bleu sombre nuancé (plus clair vers le haut), lisse, qui reflète le ciel de la carte
+// (environnement déjà calculé), avec un montant intérieur discret tous les ~1,15 m et une traverse en rez-de-chaussée
+UNIE.onBeforeCompile = sh => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aVit; varying float vVit; varying vec3 vWPv; varying vec3 vWNv;')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+    vVit = aVit; vec4 vw = vec4(transformed, 1.); vec3 vn = objectNormal;
+    #ifdef USE_INSTANCING
+    vw = instanceMatrix * vw; vn = mat3(instanceMatrix) * vn;
+    #endif
+    vWPv = (modelMatrix * vw).xyz; vWNv = normalize(mat3(modelMatrix) * vn);`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vVit; varying vec3 vWPv; varying vec3 vWNv;')
+    .replace('#include <color_fragment>', `#include <color_fragment>
+    if (vVit > .5) { float al = abs(vWNv.x) > abs(vWNv.z) ? vWPv.z : vWPv.x, hy = vWPv.y;
+      vec3 vg = mix(vec3(.034, .04, .05), vec3(.085, .1, .122), smoothstep(.2, 3.2, fract(hy / 3.05 + .02) * 3.05));
+      float mu = 1. - smoothstep(.014, .024, abs(fract(al / 1.15) - .5) * 1.15); mu = max(mu, (hy < 3.6 ? 1. - smoothstep(.02, .035, abs(hy - 2.45)) : 0.));
+      diffuseColor.rgb = mix(vg, vec3(.018, .018, .02), mu * .85); }`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .1, vVit);')
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 0., vVit);')
+    .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectSpecular )\nradiance *= mix(1., 2.4, vVit);\n#endif');
+};
 function fusionneUnies(sc) {
   sc.updateMatrixWorld(true); const L = [];
   sc.traverse(o => { if (o.isMesh && !o.material.map && !/brut|enduit/i.test(o.material.name || '')) L.push(o); });
@@ -148,7 +168,7 @@ function fusionneUnies(sc) {
   const gs = L.map(o => { const g = o.geometry.clone().applyMatrix4(o.matrixWorld), n = g.attributes.position.count, c = new Float32Array(n * 3), col = o.material.color;
     for (let i = 0; i < n; i++) { c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; }
     for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal') g.deleteAttribute(a);
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g.index ? g.toNonIndexed() : g; });
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('aVit', new THREE.BufferAttribute(new Float32Array(n).fill(/verre|glass/i.test(o.material.name || '') ? 1 : 0), 1)); return g.index ? g.toNonIndexed() : g; });
   const m = new THREE.Mesh(mergeGeometries(gs), UNIE); m.name = 'unie';
   for (const o of L) o.parent.remove(o); sc.add(m); sc.updateMatrixWorld(true);
 }

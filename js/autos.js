@@ -1,0 +1,61 @@
+// Voitures civiles garées : modèle Blender (berline et citadine, blender/autos_build.py) dessiné en instances.
+// Chaque voiture garde sa boîte de collision du plan ; seul le visuel change. Quatre appels de dessin par modèle :
+// peinture (teinte propre à chaque voiture), vitres sombres légèrement réfléchissantes, jantes, et le reste
+// (pneus, plastiques, phares, feux, plaques) fusionné avec une couleur par sommet.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+let modele = null;
+function charge() {
+  return modele ||= import('./d_v_civ.js').then(mod => new Promise((ok, ko) => {
+    const t = atob(mod.default), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i);
+    new GLTFLoader().parse(a.buffer, '', gl => {
+      const sc = gl.scene; sc.updateMatrixWorld(true); const out = {};
+      for (const nom of ['berline', 'citadine']) {
+        const root = sc.getObjectByName(nom), grp = { peinture: [], vitre: [], jante: [], divers: [] };
+        root.traverse(o => {
+          if (!o.isMesh) return; const m = o.material, n = m.name || '';
+          let g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); if (g.index) g = g.toNonIndexed();
+          const k = /^peinture/.test(n) ? 'peinture' : /^vitre/.test(n) ? 'vitre' : /^jante/.test(n) ? 'jante' : 'divers';
+          if (k === 'divers') { const c = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < c.length; i += 3) { c[i] = m.color.r; c[i + 1] = m.color.g; c[i + 2] = m.color.b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+          grp[k].push(g);
+        });
+        out[nom] = Object.fromEntries(Object.entries(grp).filter(([, L]) => L.length).map(([k, L]) => [k, mergeGeometries(L)]));
+      }
+      ok(out);
+    }, ko);
+  }));
+}
+
+const MATS = {
+  peinture: () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .36, metalness: .35, envMapIntensity: .9, name: 'auto_peinture' }),
+  vitre: () => new THREE.MeshStandardMaterial({ color: 0x0b1015, roughness: .06, metalness: .3, envMapIntensity: 1.4, name: 'auto_vitre' }),
+  jante: () => new THREE.MeshStandardMaterial({ color: 0x8c8e92, roughness: .35, metalness: .75, envMapIntensity: .8, name: 'auto_jante' }),
+  divers: () => new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: .55, metalness: 0, envMapIntensity: .6, name: 'auto_divers' }),
+};
+
+// liste = [{ x, z, ry, c, burnt }] ; le modèle est choisi par voiture d'après sa position (tirage stable)
+export async function poseAutos(group, liste) {
+  if (!liste?.length) return;
+  try {
+    const M = await charge(), par = { berline: [], citadine: [], brulee: [] };
+    for (const e of liste) { const h = Math.abs(Math.sin(e.x * 12.9898 + e.z * 78.233) * 43758.5453) % 1; par[e.burnt ? 'brulee' : h < .4 ? 'citadine' : 'berline'].push(e); }
+    const mt = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), un = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), col = new THREE.Color();
+    for (const [nom, L] of Object.entries(par)) {
+      if (!L.length) continue;
+      for (const [k, g] of Object.entries(M[nom === 'brulee' ? 'berline' : nom])) {
+        const mat = MATS[k](); if (nom === 'brulee') Object.assign(mat, { roughness: .95, metalness: 0, envMapIntensity: .15 }); /* carcasse calcinée : mate, sans reflet */
+        const im = new THREE.InstancedMesh(g, mat, L.length);
+        L.forEach((e, i) => {
+          im.setMatrixAt(i, mt.compose(p.set(e.x, 0, e.z), q.setFromAxisAngle(Y, e.ry), un));
+          if (k === 'peinture') col.set(e.c); else col.setRGB(1, 1, 1);
+          if (e.burnt) col.setRGB(.045, .035, .03).multiplyScalar(k === 'vitre' ? .3 : k === 'divers' ? 2 : 1);
+          im.setColorAt(i, col);
+        });
+        im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+        im.castShadow = k !== 'jante'; im.receiveShadow = true; im.computeBoundingSphere(); im.userData.glb = 'autos_' + nom; group.add(im);
+      }
+    }
+  } catch (err) { console.error('[autos]', err); }
+}

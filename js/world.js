@@ -103,13 +103,13 @@ export function makeGround(renderer, scene, cob) {
   cob = new THREE.TextureLoader().load('img/paves.jpg'); cob.wrapS = cob.wrapT = THREE.RepeatWrapping; cob.colorSpace = THREE.SRGBColorSpace; cob.anisotropy = 8;
   const trot = new THREE.TextureLoader().load('img/trottoir.jpg'); trot.wrapS = trot.wrapT = THREE.RepeatWrapping; trot.colorSpace = THREE.SRGBColorSpace; trot.anisotropy = 8;
   const pvc = new THREE.TextureLoader().load('img/ph_pave_c.jpg'), pvn = new THREE.TextureLoader().load('img/ph_pave_n.jpg'); for (const t of [pvc, pvn]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; } pvc.colorSpace = THREE.SRGBColorSpace;
-  const U = { pvc: { value: pvc }, pvn: { value: pvn }, herb: { value: herb }, trot: { value: trot }, asph: { value: asph }, refl: { value: rt.texture }, texM: { value: new THREE.Matrix4() }, time: { value: 0 }, town: { value: 0 }, rs: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1e4, 1e4, 1e4, 1e4)) }, rw: { value: new Array(8).fill(0) }, gzr: { value: Array.from({ length: 4 }, () => new THREE.Vector4(1e4, 1e4, 0, 0)) }, cwz: { value: new THREE.Vector4(1e4, 1e4, 1e4, 1e4) }, wt: { value: [new THREE.Vector4(207, 0, 192.55, 400), ...Array.from({ length: 7 }, () => new THREE.Vector4(1e4, 1e4, 0, 0))] }, dry: { value: 0 }, pv0: { value: new THREE.Vector3(.34, .27, .185) }, pv1: { value: new THREE.Vector3(.46, .385, .28) } };
+  const U = { gI: { value: 1.45 }, pvc: { value: pvc }, pvn: { value: pvn }, herb: { value: herb }, trot: { value: trot }, asph: { value: asph }, refl: { value: rt.texture }, texM: { value: new THREE.Matrix4() }, time: { value: 0 }, town: { value: 0 }, rs: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1e4, 1e4, 1e4, 1e4)) }, rw: { value: new Array(8).fill(0) }, gzr: { value: Array.from({ length: 4 }, () => new THREE.Vector4(1e4, 1e4, 0, 0)) }, cwz: { value: new THREE.Vector4(1e4, 1e4, 1e4, 1e4) }, wt: { value: [new THREE.Vector4(207, 0, 192.55, 400), ...Array.from({ length: 7 }, () => new THREE.Vector4(1e4, 1e4, 0, 0))] }, dry: { value: 0 }, pv0: { value: new THREE.Vector3(.34, .27, .185) }, pv1: { value: new THREE.Vector3(.46, .385, .28) } };
   const mat = new THREE.MeshStandardMaterial({ map: cob, roughness: 0.92, metalness: 0, envMapIntensity: 0.1 });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 texM;varying vec4 vM;varying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;vM=texM*vec4(vW,1.);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D refl,asph,trot,herb,pvc,pvn;uniform float time,town,dry;uniform vec4 rs[8],gzr[4],wt[8],cwz;uniform float rw[8];uniform vec3 pv0,pv1;float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,r=b-a;return length(q-r*clamp(dot(q,r)/dot(r,r),0.,1.));}varying vec4 vM;varying vec3 vW;${NOISE}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D refl,asph,trot,herb,pvc,pvn;uniform float time,town,dry,gI;uniform vec4 rs[8],gzr[4],wt[8],cwz;uniform float rw[8];uniform vec3 pv0,pv1;float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,r=b-a;return length(q-r*clamp(dot(q,r)/dot(r,r),0.,1.));}varying vec4 vM;varying vec3 vW;${NOISE}
       float pud,har;vec2 wn;`)
       .replace('#include <map_fragment>', `
       vec2 w=vW.xz;har=0.;for(int i=0;i<8;i++){vec2 qq=abs(w-wt[i].xy)-wt[i].zw;har=max(har,1.-smoothstep(-.05,.05,max(qq.x,qq.y)));}
@@ -144,6 +144,8 @@ export function makeGround(renderer, scene, cob) {
       }
       diffuseColor.rgb=alb;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.92,.09,pud),.12,har);')
+      /* chaussée à l'ombre plus lisible : seule la lumière indirecte est remontée, là où le soleil direct manque (le plein soleil ne bouge pas) */
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat dlx=dot(reflectedLight.directDiffuse,vec3(.333)),ilx=dot(reflectedLight.indirectDiffuse,vec3(.333));reflectedLight.indirectDiffuse*=mix(gI*vec3(1.06,1.,.84),vec3(1.),smoothstep(.6,2.5,dlx/max(ilx,1e-4)));')
       .replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(normalize(vec3(wn.x,1.,wn.y)),0.)).xyz);')
       .replace('#include <opaque_fragment>', `
       vec3 vd=normalize(cameraPosition-vW);float cs=clamp(vd.y,0.,1.);float wet=max(pud,har);
@@ -191,7 +193,7 @@ export async function buildWorld(scene) {
     lueur: std({ emissive: 0xffd08a, emissiveIntensity: 1.4 }), plafond: std({ emissive: 0x5a5040, emissiveIntensity: 1 }),
   };
   const bag = {}; for (const k in MAT) bag[k] = [];
-  const etat = { mute: 0 }, put = (mat, g, m, c) => { if (!etat.mute) bag[mat].push({ g, m, c }); }; // mute : visuel remplacé par un modèle 3D, les collisions restent
+  const AUTOS = [], etat = { mute: 0, autos: AUTOS }, put = (mat, g, m, c) => { if (!etat.mute) bag[mat].push({ g, m, c }); }; // mute : visuel remplacé par un modèle 3D, les collisions restent
   const col = (x, y, z, w, h, d) => boxes.push({ x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2, z0: z - d / 2, z1: z + d / 2 });
   // boîte posée : centre x,z ; base y
   const B = (mat, w, h, d, x, y, z, o = {}) => { put(mat, uvBox(w, h, d, o.s ?? 3), M4(x, y + h / 2, z, o.rx, o.ry, o.rz), o.c); if (o.hit) { const a = Math.abs(Math.cos(o.ry || 0)), b = Math.abs(Math.sin(o.ry || 0)); col(x, y + h / 2, z, w * a + d * b, h, w * b + d * a); } };
@@ -298,6 +300,7 @@ export async function buildWorld(scene) {
   const arch = c => Array.from({ length: 9 }, (_, i) => { const a = Math.PI * i / 8; return [c + Math.cos(a) * .37, .34 + Math.sin(a) * .37]; });
   const body = ex([[-2.12, .36], [-2.18, .62], [-2.1, .86], [-1.3, .93], [1.0, .92], [1.75, .82], [2.1, .68], [2.16, .45], [2.08, .3], ...arch(1.36), ...arch(-1.32)], 1.48), cab = ex([[-1.45, .9], [-.92, 1.3], [-.6, 1.36], [.25, 1.36], [.5, 1.3], [1.1, .9]], 1.16);
   function car(x, z, ry, c, burnt) {
+    if (etat.autos) { etat.autos.push({ x, z, ry, c, burnt: !!burnt }); const a = Math.abs(Math.cos(ry)), b = Math.abs(Math.sin(ry)); col(x, .7, z, 4.4 * a + 1.7 * b, 1.4, 4.4 * b + 1.7 * a); return; } // visuel : modèle Blender instancié (autos.js), même boîte de collision
     const m = M4(x, 0, z, 0, ry), at = (mat, g, lm, cc) => put(mat, g, m.clone().multiply(lm), cc), gl = burnt ? 0x0c0705 : 0x1a1f23, I = M4(0, 0, 0), dk = 0x100f0e;
     at('metal', body, I, c); at('metal', cab, I, c);
     for (const s of [1, -1]) {
@@ -429,8 +432,8 @@ export async function buildWorld(scene) {
     B('plain', 1.6, .9, .12, x - w * .18, 0, z - d * .12, { c: 0x5a4030, hit: 1 }); crate(x + w / 2 - t - .5, z0 + t + .5, .8); crate(x + w / 2 - t - .45, z0 + t + .5, .6, .8); B('plain', .5, 1.8, 1.2, x0 + t + .25, 0, z + d * .2, { c: 0x6b5644, hit: 1 });
     return [[x + w * .12, z + d * .18], [x - w * .25, z + d * .22]];
   };
-  const kit = { get mute() { return etat.mute; }, set mute(v) { etat.mute = v; }, MAT, bag, B, put, cyl, beam, col, car, bus, jersey, crate, rub, uvBox, flush, hut, addMat(k, m) { if ((m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) && m.map && !m.bumpMap && !/glass|metal|neon/.test(k)) { m.bumpMap = m.map; m.bumpScale = /^f_/.test(k) ? 2.2 : 1.4; } MAT[k] = m; bag[k] = []; } };
-  return { kit, T, MAT, meshes, signs, red, jam, led, sh, shBox, key, lamp, halo, glbs: GLBS };
+  const kit = { get mute() { return etat.mute; }, set mute(v) { etat.mute = v; }, get autos() { return etat.autos; }, set autos(v) { etat.autos = v; }, MAT, bag, B, put, cyl, beam, col, car, bus, jersey, crate, rub, uvBox, flush, hut, addMat(k, m) { if ((m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) && m.map && !m.bumpMap && !/glass|metal|neon/.test(k)) { m.bumpMap = m.map; m.bumpScale = /^f_/.test(k) ? 2.2 : 1.4; } MAT[k] = m; bag[k] = []; } };
+  return { kit, T, MAT, meshes, signs, red, jam, led, sh, shBox, key, lamp, halo, glbs: GLBS, autos: AUTOS };
 }
 
 // ---------- requêtes de collision ----------

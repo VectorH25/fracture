@@ -24,7 +24,7 @@ const RX = -.9; // axe de la chaussée
 const GLBT = [{ city: 'pontarlier', k: 'pont1', x0: 23.2, x1: 46, z0: 86, z1: 97.4 }];
 
 export function buildTown(scene, K, city = 'pontarlier') {
-  const g = new THREE.Group(); scene.add(g); roofs.length = 0; const GLBS = [];
+  const g = new THREE.Group(); scene.add(g); roofs.length = 0; const GLBS = [], AUTOS = []; K.autos = AUTOS; /* voitures garées : modèle instancié (autos.js) */
   // chaises en bois (modèle 3D texturé) : posées en instances une fois le maillage chargé
   const CH = [], chaise = (x, y, z, ry) => { CH.push([x, y, z, ry + rnd(-.25, .25)]); col(x, y + .25, z, .5, .5, .5); }; const { B, put, cyl, beam, col, car, bus, jersey, rub, uvBox, hut, crate } = K; boxes.length = 0;
   const std = o => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, envMapIntensity: .55, ...o });
@@ -287,7 +287,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
   if (!ABK[city]) { const N = 120, M = 7, P = [], Co = [], I = [], a0 = new THREE.Color(0x35402c), f = FOG.clone().multiplyScalar(1.15), h = (t, k) => (Math.sin(t * 3 + 1) * .5 + Math.sin(t * 7 + 2) * .28 + Math.sin(t * 17) * .1 + 1.2) * k; for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const t = i / N * 6.2832, k = j / M, r = 150 + k * 190, y = k * k * 38 * h(t, 1) + k * 8 + (j ? Math.sin(i * 12.99 + j * 7.1) * 1.8 * k : -3); P.push(Math.cos(t) * r, y, 60 + Math.sin(t) * r); const c = a0.clone().multiplyScalar(.75 + .5 * Math.abs(Math.sin(i * 5.3 + j * 2.1))).lerp(new THREE.Color(0xd9dde0), k > .75 ? (k - .75) * 1.6 : 0).lerp(f, .35 + k * .3); Co.push(c.r, c.g, c.b); if (i < N && j < M) { const q = i * (M + 1) + j; I.push(q, q + 1, q + M + 1, q + 1, q + M + 2, q + M + 1); } } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(Co, 3)); G.setIndex(I); const m = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; g.add(m); }
   pts.chairs = CH; if (CH.length) chargeMaillage('chaise').then(M => { if (!M) return; const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(M.P, 3)); const n = new Float32Array(M.N.length); for (let i = 0; i < n.length; i++) n[i] = M.N[i] / 127; ge.setAttribute('normal', new THREE.BufferAttribute(n, 3)); ge.setAttribute('uv', new THREE.BufferAttribute(M.UV, 2)); ge.setIndex(new THREE.BufferAttribute(M.I, 1)); ge.scale(.92, .92, .92);
     const im = new THREE.InstancedMesh(ge, new THREE.MeshStandardMaterial({ map: M.tex, roughness: .75 }), CH.length); CH.forEach(([x, y, z, r], i) => im.setMatrixAt(i, M4(x, y, z, 0, r))); im.castShadow = im.receiveShadow = true; g.add(im); });
-  return { group: g, boxes: boxes.slice(), roofs: roofs.slice(), clock, pts, glbs: GLBS };
+  return { group: g, boxes: boxes.slice(), roofs: roofs.slice(), clock, pts, glbs: GLBS, autos: AUTOS };
   // ================= Besançon : le pont Battant, la Grande Rue et la Porte Noire =================
   // Plan inspiré du centre (Battant, quai Vauban, Grande Rue, palais Granvelle, square Castan, cathédrale Saint-Jean, citadelle) : non relevé au mètre.
   function besancon() {
