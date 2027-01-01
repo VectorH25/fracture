@@ -34,6 +34,16 @@ const MODELES = {
   kC2: { src: './d_b_kra.js', scene: 'kC2', w: 9, d: 10, h: 10.0, cell: 180 },   // à pilastres et arcades, 2 étages
   kC3: { src: './d_b_kra.js', scene: 'kC3', w: 9, d: 10, h: 13.2, cell: 180 },   // à pilastres et arcades, 3 étages
   kC4: { src: './d_b_kra.js', scene: 'kC4', w: 9, d: 10, h: 16.4, cell: 180 },   // à pilastres et arcades, 4 étages
+  // Vauréal : immeubles modernes sans toit (largeur 10 m, profondeur 10 m ; hauteur d'égout 6,4 / 9,4 / 12,4 m pour 1 / 2 / 3 étages)
+  vA1: { src: './d_b_vau.js', scene: 'vA1', w: 10, d: 10, h: 6.4, cell: 180 },   // béton clair à balcons filants, 1 étage
+  vA2: { src: './d_b_vau.js', scene: 'vA2', w: 10, d: 10, h: 9.4, cell: 180 },   // béton clair à balcons filants, 2 étages
+  vA3: { src: './d_b_vau.js', scene: 'vA3', w: 10, d: 10, h: 12.4, cell: 180 },   // béton clair à balcons filants, 3 étages
+  vB1: { src: './d_b_vau.js', scene: 'vB1', w: 10, d: 10, h: 6.4, cell: 180 },   // brique et béton à loggias, 1 étage
+  vB2: { src: './d_b_vau.js', scene: 'vB2', w: 10, d: 10, h: 9.4, cell: 180 },   // brique et béton à loggias, 2 étages
+  vB3: { src: './d_b_vau.js', scene: 'vB3', w: 10, d: 10, h: 12.4, cell: 180 },   // brique et béton à loggias, 3 étages
+  vC1: { src: './d_b_vau.js', scene: 'vC1', w: 10, d: 10, h: 6.4, cell: 180 },   // enduit blanc et bardage bois, 1 étage
+  vC2: { src: './d_b_vau.js', scene: 'vC2', w: 10, d: 10, h: 9.4, cell: 180 },   // enduit blanc et bardage bois, 2 étages
+  vC3: { src: './d_b_vau.js', scene: 'vC3', w: 10, d: 10, h: 12.4, cell: 180 },   // enduit blanc et bardage bois, 3 étages
   // New York : modules de façade par travée et par étage (empilés sur les façades côté rue), découpés par cellules de 130 m pour que les instances hors champ ne soient pas dessinées
   nyL: { src: './d_b_nyc.js', scene: 'nyL', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // pierre calcaire claire
   nyB: { src: './d_b_nyc.js', scene: 'nyB', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // brique rouge, linteaux de pierre
