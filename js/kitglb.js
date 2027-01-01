@@ -44,6 +44,14 @@ const MODELES = {
   vC1: { src: './d_b_vau.js', scene: 'vC1', w: 10, d: 10, h: 6.4, cell: 180 },   // enduit blanc et bardage bois, 1 étage
   vC2: { src: './d_b_vau.js', scene: 'vC2', w: 10, d: 10, h: 9.4, cell: 180 },   // enduit blanc et bardage bois, 2 étages
   vC3: { src: './d_b_vau.js', scene: 'vC3', w: 10, d: 10, h: 12.4, cell: 180 },   // enduit blanc et bardage bois, 3 étages
+  // Adria : modules de façade portuaire par travée (2,65 m) et par étage (rez-de-chaussée 4,4 m, étages 3,7 m)
+  aV: { src: './d_b_adr.js', scene: 'aV', w: 2.65, d: .6, h: 3.7, ombre: 0 },   // fenêtre à volets persiennés
+  aB: { src: './d_b_adr.js', scene: 'aB', w: 2.65, d: .6, h: 3.7, ombre: 0 },   // porte-fenêtre sur balcon filant
+  aP: { src: './d_b_adr.js', scene: 'aP', w: 2.65, d: .6, h: 4.4, ombre: 0 },   // arcade de boutique en pierre
+  aD: { src: './d_b_adr.js', scene: 'aD', w: 2.65, d: .6, h: 4.4, ombre: 0 },   // porte d'immeuble
+  aS: { src: './d_b_adr.js', scene: 'aS', w: 2.65, d: .6, h: 4.4, ombre: 0 },   // store de toile rayée
+  aC: { src: './d_b_adr.js', scene: 'aC', w: 2.65, d: .6, h: 1, ombre: 0 },     // corniche à modillons
+  aQ: { src: './d_b_adr.js', scene: 'aQ', w: .75, d: .6, h: 3.7, ombre: 0 },    // chaînage d'angle
   // New York : modules de façade par travée et par étage (empilés sur les façades côté rue), découpés par cellules de 130 m pour que les instances hors champ ne soient pas dessinées
   nyL: { src: './d_b_nyc.js', scene: 'nyL', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // pierre calcaire claire
   nyB: { src: './d_b_nyc.js', scene: 'nyB', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // brique rouge, linteaux de pierre

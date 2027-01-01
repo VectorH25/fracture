@@ -196,9 +196,22 @@ export async function buildWorld(scene) {
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
   // --- immeubles. face : direction de la façade (rotation y), largeur le long de la façade
+  const GLBS = []; // Adria : façades en modules 3D (kitglb), posées après la construction
   function building(x0, x1, z0, z1, floors, tint, faces) {
     const w = x1 - x0, d = z1 - z0, G = 4.4, F = 3.7, H = G + floors * F, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     B('stone', w, H, d, cx, 0, cz, { c: tint, hit: 1, s: 4 });
+    for (const f of faces) { /* modules 3D par travée et par étage : générateur isolé, l'habillage généré ci-dessous est conservé en calcul mais plus dessiné */
+      let sd = (Math.abs(Math.round(x0 * 5.9 + z0 * 11.3 + f.charCodeAt(0) * 17)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; hr(); hr();
+      const L = (f === 'e' || f === 'w') ? d : w, n = Math.max(1, Math.round((L - 1.2) / 2.65)), bw = (L - 1.2) / n;
+      const VOL = [0x3f5a3c, 0x4e6b4a, 0x5b6770, 0x6f7a80][hr() * 4 | 0], bal = floors >= 3 && hr() < .6, AC = [0x7a2a22, 0x2f4a36, 0xb08a4a, 0x3a4a5a];
+      const slot = (u0, u1, y, hh, k, o = {}) => { const a0 = (f === 'e' || f === 'w' ? z0 : x0) + L / 2 + u0, a1 = a0 + (u1 - u0);
+        GLBS.push(Object.assign(f === 's' ? { x0: a0, x1: a1, z0: z1, z1: z1 + .6 } : f === 'n' ? { x0: a0, x1: a1, z0: z0 - .6, z1: z0 } : f === 'e' ? { x0: x1, x1: x1 + .6, z0: a0, z1: a1 } : { x0: x0 - .6, x1: x0, z0: a0, z1: a1 }, { k, y, h: hh, face: f, tint }, o)); };
+      for (let i = 0; i < n; i++) { const u0 = -L / 2 + .6 + bw * i, u1 = u0 + bw, door = i % 4 === 1;
+        slot(u0, u1, 0, G, door ? 'aD' : 'aP'); if (!door && hr() < .45) slot(u0, u1, 0, G, 'aS', { c2: AC[hr() * 4 | 0] });
+        for (let k = 0; k < floors; k++) slot(u0, u1, G + k * F, F, bal && (k === 1 || k === floors - 1) ? 'aB' : 'aV', { c2: VOL });
+        slot(u0, u1, H - 1, 1, 'aC'); }
+      for (const u of [-L / 2, L / 2 - .6]) { for (let k = 0; k < floors; k++) slot(u, u + .6, G + k * F, F, 'aQ'); slot(u, u + .6, H - 1, 1, 'aC'); }
+      etat.mute = 1; }
     for (const f of faces) {
       const L = (f === 'e' || f === 'w') ? d : w, ry = { e: Math.PI / 2, w: -Math.PI / 2, s: 0, n: Math.PI }[f];
       const fx = f === 'e' ? x1 : f === 'w' ? x0 : cx, fz = f === 's' ? z1 : f === 'n' ? z0 : cz;
@@ -230,6 +243,7 @@ export async function buildWorld(scene) {
       }
       fb('stone', L + .9, .3, .8, 0, H - .1, .35, new THREE.Color(tint).multiplyScalar(.85)); fb('stone', L + .5, .3, .5, 0, H - .4, .22, tint);
     }
+    etat.mute = 0;
     // toit mansardé
     const rf = new THREE.CylinderGeometry(.5 * .8, .5, 1, 4, 1); rf.rotateY(Math.PI / 4); rf.scale(w * 1.414, 2.6, d * 1.414); put('plain', rf, M4(cx, H + 1.5, cz), 0x35363a);
     for (let i = 0; i < 3; i++) B('brick', .9, 2, .7, x0 + w * rnd(.25, .75), H + 2.3, z0 + d * (i + .5) / 3, { c: 0xb09a8c });
@@ -412,7 +426,7 @@ export async function buildWorld(scene) {
     return [[x + w * .12, z + d * .18], [x - w * .25, z + d * .22]];
   };
   const kit = { get mute() { return etat.mute; }, set mute(v) { etat.mute = v; }, MAT, bag, B, put, cyl, beam, col, car, bus, jersey, crate, rub, uvBox, flush, hut, addMat(k, m) { if ((m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) && m.map && !m.bumpMap && !/glass|metal|neon/.test(k)) { m.bumpMap = m.map; m.bumpScale = /^f_/.test(k) ? 2.2 : 1.4; } MAT[k] = m; bag[k] = []; } };
-  return { kit, T, MAT, meshes, signs, red, jam, led, sh, shBox, key, lamp, halo };
+  return { kit, T, MAT, meshes, signs, red, jam, led, sh, shBox, key, lamp, halo, glbs: GLBS };
 }
 
 // ---------- requêtes de collision ----------
