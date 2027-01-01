@@ -24,6 +24,16 @@ const MODELES = {
   kyK3: { src: './d_b_kyo.js', scene: 'kyK3', w: 6.5, d: 12, h: 10, cell: 180 },    // maison de thé à balcon
   kyK4: { src: './d_b_kyo.js', scene: 'kyK4', w: 6.5, d: 12, h: 10, cell: 180 },    // machiya d'angle, 2 étages
   kyK4b: { src: './d_b_kyo.js', scene: 'kyK4b', w: 6.5, d: 12, h: 6.8, cell: 180 }, // machiya d'angle, étage bas
+  // Cracovie : kamienice sans toit (largeur 9 m, profondeur 10 m ; hauteur d'égout 10 / 13,2 / 16,4 m pour 2 / 3 / 4 étages)
+  kA2: { src: './d_b_kra.js', scene: 'kA2', w: 9, d: 10, h: 10.0, cell: 180 },   // baroque pastel à attique, 2 étages
+  kA3: { src: './d_b_kra.js', scene: 'kA3', w: 9, d: 10, h: 13.2, cell: 180 },   // baroque pastel à attique, 3 étages
+  kA4: { src: './d_b_kra.js', scene: 'kA4', w: 9, d: 10, h: 16.4, cell: 180 },   // baroque pastel à attique, 4 étages
+  kB2: { src: './d_b_kra.js', scene: 'kB2', w: 9, d: 10, h: 10.0, cell: 180 },   // brique vieillie à pignon à redans, 2 étages
+  kB3: { src: './d_b_kra.js', scene: 'kB3', w: 9, d: 10, h: 13.2, cell: 180 },   // brique vieillie à pignon à redans, 3 étages
+  kB4: { src: './d_b_kra.js', scene: 'kB4', w: 9, d: 10, h: 16.4, cell: 180 },   // brique vieillie à pignon à redans, 4 étages
+  kC2: { src: './d_b_kra.js', scene: 'kC2', w: 9, d: 10, h: 10.0, cell: 180 },   // à pilastres et arcades, 2 étages
+  kC3: { src: './d_b_kra.js', scene: 'kC3', w: 9, d: 10, h: 13.2, cell: 180 },   // à pilastres et arcades, 3 étages
+  kC4: { src: './d_b_kra.js', scene: 'kC4', w: 9, d: 10, h: 16.4, cell: 180 },   // à pilastres et arcades, 4 étages
   // New York : modules de façade par travée et par étage (empilés sur les façades côté rue), découpés par cellules de 130 m pour que les instances hors champ ne soient pas dessinées
   nyL: { src: './d_b_nyc.js', scene: 'nyL', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // pierre calcaire claire
   nyB: { src: './d_b_nyc.js', scene: 'nyB', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // brique rouge, linteaux de pierre
@@ -75,6 +85,9 @@ function fusionneUnies(sc) {
 const LOINS = [], _c = new THREE.Vector3();
 window.__glbCull = cam => { for (const im of LOINS) { const b = im.boundingSphere; if (!im.parent) continue; _c.copy(b.center); im.visible = cam.position.distanceTo(_c) - b.radius < 230; } };
 
+// teinte franche pour les enduits pastel (Cracovie) : la couleur reste lisible au lieu de tirer vers le blanc
+function teinteVive(t) { const c = new THREE.Color(t ?? 0xffffff), m = Math.max(c.r, c.g, c.b, .001); return c.multiplyScalar(1 / m).lerp(new THREE.Color(1, 1, 1), .3); }
+
 function charge(src) {
   return cache[src] ||= import(src).then(mod => new Promise((ok, ko) => {
     const t = atob(mod.default), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i);
@@ -109,7 +122,7 @@ export async function poseModeles(group, liste) {
         const groupes = M.cell && tris * L.length > 40000 ? Object.values(paquets) : [L];
         for (const P of groupes) {
           const nm = o.material.name || '', im = new THREE.InstancedMesh(o.geometry, o.material, P.length), teint = /enduit/i.test(nm), brut = /brut/i.test(nm);
-          P.forEach((e, i) => { im.setMatrixAt(i, tm.multiplyMatrices(poses.get(e), o.matrixWorld)); if (teint) im.setColorAt(i, teinte(e.tint)); else if (brut) im.setColorAt(i, new THREE.Color(e.c2 ?? 0xffffff)); });
+          P.forEach((e, i) => { im.setMatrixAt(i, tm.multiplyMatrices(poses.get(e), o.matrixWorld)); if (teint) im.setColorAt(i, /pastel/i.test(nm) ? teinteVive(e.tint) : teinte(e.tint)); else if (brut) im.setColorAt(i, new THREE.Color(e.c2 ?? 0xffffff)); });
           im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
           im.castShadow = M.ombre !== 0 && /enduit|tuile/i.test(nm); /* seuls les murs et le toit portent ombre : les détails n'alourdissent pas la passe d'ombre */
           im.receiveShadow = true; im.computeBoundingSphere(); im.userData.glb = k; group.add(im); if (groupes.length > 1) LOINS.push(im);

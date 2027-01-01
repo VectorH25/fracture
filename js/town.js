@@ -617,9 +617,17 @@ export function buildTown(scene, K, city = 'pontarlier') {
           const a0 = (az ? z0 : x0) + i * sl, a1 = a0 + sl, t = TK[hr() * TK.length | 0];
           GLBS.push(az ? { k: kk, x0, x1, z0: a0, z1: a1, h, face: faces[0], tint: t } : { k: kk, x0: a0, x1: a1, z0, z1, h, face: faces[0], tint: t }); }
         K.mute = 1; }
+      if (k === 'kra' && fl >= 2 && fl <= 4) { /* Cracovie : façade découpée en kamienice de ~9 m, modèles 3D sans toit (le toit du jeu reste) ; générateur isolé */
+        let sd = (Math.abs(Math.round(x0 * 7.7 + z0 * 9.3 + fl * 7)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; hr(); hr();
+        const along = az ? Dd : W, n = Math.max(1, Math.round(along / 9)), sl = along / n, PK = [0xf2d58a, 0xe9a98f, 0xa9cfb4, 0xa8c4de, 0xe8b4c0, 0xe6c08a, 0xf0e6d0, 0xd8c8e8];
+        for (let i = 0; i < n; i++) { const r = hr(), kk = (r < .4 ? 'kA' : r < .75 ? 'kC' : 'kB') + fl, a0 = (az ? z0 : x0) + i * sl, a1 = a0 + sl, t = PK[hr() * PK.length | 0];
+          GLBS.push(az ? { k: kk, x0, x1, z0: a0, z1: a1, h, face: faces[0], tint: t } : { k: kk, x0: a0, x1: a1, z0, z1, h, face: faces[0], tint: t }); }
+        K.mute = 1; }
       const ita = k === 'ita', fq = ita ? 'f_ita' + (rnd() * 4 | 0) : fk; B(ita ? 'soub_ita' : 'plas', W, G, Dd, cx, 0, cz, { c: ita ? C(0xffffff, .92 + rnd() * .1) : C(c, .9), hit: 1, s: ita ? 3 : 4 }); if (fq) B(fq, W, fl * F, Dd, cx, G, cz, { c: ita ? C(0xffffff, .9 + rnd() * .14) : fkt(c), hit: 1, s: 6.4 }); else B(S.tex(fl), W, fl * F, Dd, cx, G, cz, { c, hit: 1, s: 3.2 });
+      const kraM = K.mute && k === 'kra'; if (kraM) K.mute = 0; /* Cracovie : le toit du jeu reste visible au-dessus du modèle */
       if (S.flat) { B('slab', W + .3, .55, Dd + .3, cx, h, cz, { c: C(c, .82) }); if (fl > 6) B('slab', W * .4, 3, Dd * .4, cx + W * .1, h + .5, cz, { c: 0x6a6a6a }); }
       else if (ita) roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), C(0xffffff, .82 + rnd() * .22), az, 'tuile_ita'); else roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), S.roof[rnd(S.roof.length) | 0], az);
+      if (kraM) K.mute = 1;
       if (k === 'nyc') { /* New York : façades côté rue en modules 3D par travée et par étage ; générateur isolé, volumes et collisions inchangés */
         let sd = (Math.abs(Math.round(x0 * 9.1 + z0 * 4.7 + fl * 3)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; hr(); hr(); const r = hr(); /* les premiers tirages d'une petite graine sont biaisés : on les écarte */
         const st = fl >= 10 ? (r < .5 ? 'nyL' : 'nyG') : (r < .42 ? 'nyB' : r < .74 ? 'nyW' : 'nyL'), sec0 = st === 'nyB' && hr() < .65; let sec = sec0;
