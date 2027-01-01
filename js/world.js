@@ -324,9 +324,31 @@ export async function buildWorld(scene) {
   // --- le pont effondré
   const cn = 0x9b948a;
   B('stone', 13, 7.2, 13, -18.4, 0, -61.2, { c: 0x9c9388, hit: 1 });
+  { // culée du pont : au lieu d'un bloc gris nu, un appareil de pierre avec soubassement, bandeau, couronnement, pilastres, joints, échelle et coulures
+    const X0 = -24.9, X1 = -11.9, Z0 = -67.7, Z1 = -54.7, H = 7.2, dk = 0x6e675d, st = 0xa39a8c;
+    const faces = [[X1, 'e', Z0, Z1], [Z1, 's', X0, X1], [Z0, 'n', X0, X1], [X0, 'w', Z0, Z1]];
+    let sd = 7331; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; hr(); hr();
+    for (const [c, f, a0, a1] of faces) { const L = a1 - a0, m = (a0 + a1) / 2, ex = f === 'e' ? 1 : f === 'w' ? -1 : 0, ez = f === 's' ? 1 : f === 'n' ? -1 : 0, along = ez !== 0;
+      const bx = (w, h, d, u, y, off, col) => along ? B('stone', w, h, d, u, y, c + ez * off, { c: col }) : B('stone', d, h, w, c + ex * off, y, u, { c: col });
+      bx(L + .3, .9, .24, m, 0, .12, 0x7f786d); bx(L + .2, .22, .2, m, 3.45, .1, st); bx(L + .5, .3, .34, m, H - .3, .17, 0xb0a797);
+      for (let u = a0 + 1.4; u < a1 - 1; u += 3.2) bx(.62, H - 1.2, .14, u, .9, .07, new THREE.Color(st).multiplyScalar(.95 + hr() * .1));
+      for (let y = 1.45; y < H - .4; y += .55) bx(L, .035, .012, m, y, .006, dk);
+      for (let y = .9, k = 0; y < H - .5; y += .55, k++) for (let u = a0 + (k % 2 ? .55 : 1.1); u < a1 - .2; u += 1.1) if (hr() < .85) bx(.035, .55, .012, u, y, .006, dk);
+      for (let i = 0; i < 4; i++) { const u = a0 + 1 + hr() * (L - 2); bx(.35 + hr() * .4, 1.6 + hr() * 2, .008, u, H - 2.2 - hr() * 1.5, .004, 0x4f5640); }
+      for (let u = a0 + 2; u < a1 - 1; u += 3.2) bx(.12, .12, .05, u + .8, 1.2, .02, 0x2a2724); }
+    for (const z of [-58.3, -57.7]) B('metal', .05, 6.8, .05, X1 + .22, 0, z, { c: 0x2b2a28 }); for (let y = .4; y < 6.8; y += .32) B('metal', .05, .04, .6, X1 + .22, y, -58, { c: 0x2b2a28 });
+  }
   B('con', 12.5, 1, 11, -6.2, 6.6, -61.2, { c: cn, hit: 1 }); for (const z of [-66.6, -55.8]) B('con', 12.5, .9, .3, -6.2, 7.6, z, { c: cn });
   for (const z of [-65, -57.4]) { cyl('con', .75, .8, 6.6, -2.4, 0, z, cn, 14); col(-2.4, 3.3, z, 1.5, 6.6, 1.5); } B('con', 1.7, .8, 10, -2.4, 5.8, -61.2, { c: cn });
-  put('con', uvBox(12.6, 1, 10.6, 3), M4(5.4, 3.3, -61.2, .03, 0, -.56), cn); put('con', uvBox(6, .9, .3, 3), M4(4.6, 5, -55.9, .03, 0, -.56), cn);
+  /* tablier effondré : visuel recalé sur les marches de collision (les pieds ne flottent plus, la caméra ne passe plus sous le béton) */ put('con', uvBox(12.5, 1, 10.6, 3), M4(5.6, 4.02, -61.2, .03, 0, -.429), cn); put('con', uvBox(6, .9, .3, 3), M4(4.6, 5.48, -55.9, .03, 0, -.429), cn);
+  { // dessous du tablier : gravats tassés jusqu'au sol là où la collision est pleine, dalle arrachée pendue à ses fers au-dessus du passage
+    const wedge = (pts, z0, z1, c) => { const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), g = new THREE.ExtrudeGeometry(sh, { depth: z1 - z0, bevelEnabled: false }); g.translate(0, 0, z0); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 3, u.getY(i) / 3); put('con', g, M4(0, 0, 0), c); };
+    wedge([[6.3, 0], [11.1, 0], [11.1, 1.05], [6.3, 3.25]], -66.3, -56.1, new THREE.Color(cn).multiplyScalar(.82));
+    wedge([[3.3, 1.8], [6.3, 1.8], [6.3, 3.3], [3.3, 4.6]], -66.3, -56.1, new THREE.Color(cn).multiplyScalar(.9));
+    let sd = 4711; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; hr(); hr();
+    for (let i = 0; i < 26; i++) { const z = -66 + hr() * 9.6, x = 3.4 + hr() * 2.8, a = V(x, 1.8, z); beam('metal', a, a.clone().add(V((hr() - .5) * .3, -.25 - hr() * .5, (hr() - .5) * .3)), .025, 0x4a2c1c); }
+    for (let i = 0; i < 18; i++) { const z = -66.2 + hr() * 10, x = 10.6 + hr() * 1.2, s = .25 + hr() * .45, g = new THREE.DodecahedronGeometry(s, 0); g.scale(1, .7, 1.1); put('con', g, M4(x, s * .3, z, hr() * 3, hr() * 3, hr() * 3), new THREE.Color(cn).multiplyScalar(.7 + hr() * .3)); }
+  }
   col(1.6, 5.2, -61.2, 3.4, 2.4, 10.6); col(4.8, 3.2, -61.2, 3, 2.8, 10.6); col(8.6, 1.6, -61.2, 4.8, 3.2, 10.6);
   B('con', 17, 1, 11, 23, 6.6, -61.2, { c: cn }); for (const x of [16.8, 28]) cyl('con', .8, .8, 6.6, x, 0, -61.2, cn, 14);
   for (let i = 0; i < 46; i++) { const z = rnd(-66.5, -56), x = i % 2 ? .1 : -.2, a = V(x + rnd(-.1, .3), rnd(6.6, 7.5), z); beam('metal', a, a.clone().add(V(rnd(.4, 1.5), rnd(-.9, .1), rnd(-.3, .3))), .03, 0x4a2c1c); }

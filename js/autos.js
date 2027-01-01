@@ -28,10 +28,12 @@ function charge() {
   }));
 }
 
+// volume : carrosserie assombrie vers le bas (bas de caisse, passages de roue) et éclaircie vers le toit, pour qu'elle ne paraisse plus plate
+function volume(m, k = 1) { m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vAy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAy = position.y;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAy;').replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb *= mix(1., mix(.34, 1., smoothstep(.2, 1.0, vAy)) * mix(1., 1.1, smoothstep(1.05, 1.45, vAy)), ${k.toFixed(2)});`); }; m.customProgramCacheKey = () => 'vol' + k; return m; }
 const MATS = {
-  peinture: () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .36, metalness: .35, envMapIntensity: .9, clearcoat: window.__CINE ? .7 : 0, clearcoatRoughness: .12, name: 'auto_peinture' }), // vernis : reflets nets du ciel en mode cinéma
-  vitre: () => new THREE.MeshStandardMaterial({ color: 0x0b1015, roughness: .06, metalness: .3, envMapIntensity: 1.4, name: 'auto_vitre' }),
-  jante: () => new THREE.MeshStandardMaterial({ color: 0x8c8e92, roughness: .35, metalness: .75, envMapIntensity: .8, name: 'auto_jante' }),
+  peinture: () => volume(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .36, metalness: .35, envMapIntensity: .9, clearcoat: window.__CINE ? .4 : 0, clearcoatRoughness: .22, name: 'auto_peinture' })), // vernis : reflets nets du ciel en mode cinéma
+  vitre: () => volume(new THREE.MeshStandardMaterial({ color: 0x0a1016, roughness: .05, metalness: .25, envMapIntensity: 2.1, name: 'auto_vitre' }), .7),
+  jante: () => new THREE.MeshStandardMaterial({ color: 0x5b5e63, roughness: .42, metalness: .65, envMapIntensity: .45, name: 'auto_jante' }), // alliage gris foncé : plus de roues blanches au soleil
   divers: () => new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: .55, metalness: 0, envMapIntensity: .6, name: 'auto_divers' }),
 };
 
@@ -47,7 +49,7 @@ export async function poseAutos(group, liste) {
     for (const [nom, L] of Object.entries(par)) {
       if (!L.length) continue;
       for (const [k, g] of Object.entries(M[nom === 'brulee' ? 'berline' : nom])) {
-        const mat = MATS[k](); if (nom === 'brulee') Object.assign(mat, { roughness: .95, metalness: 0, envMapIntensity: .15, clearcoat: 0 }); else if (k === 'peinture') window.__cineHooks?.push(on => { mat.clearcoat = on ? .7 : 0; }); /* carcasse calcinée : mate, sans reflet */
+        const mat = MATS[k](); if (nom === 'brulee') Object.assign(mat, { roughness: .95, metalness: 0, envMapIntensity: .15, clearcoat: 0 }); else if (k === 'peinture') window.__cineHooks?.push(on => { mat.clearcoat = on ? .4 : 0; }); /* carcasse calcinée : mate, sans reflet */
         const im = new THREE.InstancedMesh(g, mat, L.length);
         L.forEach((e, i) => {
           im.setMatrixAt(i, mt.compose(p.set(e.x, 0, e.z), q.setFromAxisAngle(Y, e.ry), un));
