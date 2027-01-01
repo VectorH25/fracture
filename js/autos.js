@@ -66,7 +66,7 @@ export async function poseAutos(group, liste) {
 let texOmbre = null;
 function ombres(group, liste) {
   texOmbre ||= (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); g.filter = 'blur(14px)'; g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.roundRect(34, 30, 188, 68, 26); g.fill(); g.filter = 'blur(5px)'; g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.roundRect(48, 40, 160, 48, 14); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat = new THREE.MeshBasicMaterial({ color: 0x000000, map: texOmbre, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: true, name: 'ombre_contact' });
+  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat = new THREE.MeshBasicMaterial({ color: 0x000000, map: texOmbre, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false, name: 'ombre_contact' /* sans brouillard : le noir brumeux éclaircissait le sol */ });
   const im = new THREE.InstancedMesh(geo, mat, liste.length), mt = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3();
   liste.forEach((e, i) => im.setMatrixAt(i, mt.compose(p.set(e.x, .025, e.z), q.setFromAxisAngle(Y, e.ry), e.bus ? sc.set(15.5, 1, 5.2) : sc.set(6.2, 1, 3.6))));
   im.instanceMatrix.needsUpdate = true; im.renderOrder = 1; im.computeBoundingSphere(); im.userData.glb = 'ombres'; im.visible = !!window.__CINE; group.add(im);
