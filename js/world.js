@@ -64,17 +64,19 @@ export function makeSky(renderer, scene, clear = 0) {
     fragmentShader: `varying vec2 u;uniform vec3 sun,fog;uniform float clr;${NOISE}
     void main(){float th=(1.-u.y)*3.14159265,ph=(u.x-.5)*6.2831853;vec3 d=vec3(cos(ph)*sin(th),cos(th),sin(ph)*sin(th));
     float h=max(d.y,0.),s=max(dot(d,sun),0.);
-    vec3 c=mix(vec3(.62,.55,.46),vec3(.17,.21,.28),pow(h,.42));
-    c+=vec3(1.,.74,.42)*(pow(s,7.)*.42+pow(s,48.)*.9);
-    vec2 q=d.xz/(h+.16);float n=fbm(q*.9+3.)+.35*fbm(q*3.1)-.17;float cl=smoothstep(.40,.68,n);
+    vec3 c=mix(vec3(.70,.63,.53),vec3(.14,.24,.42),pow(h,.45)); /* voile chaud à l'horizon, bleu plus profond au zénith */
+    c+=vec3(1.,.74,.42)*(pow(s,3.)*.12+pow(s,7.)*.42+pow(s,48.)*.9); /* halo large autour du soleil */
+    vec2 q=d.xz/(h+.16);float n=fbm(q*.9+3.)+.35*fbm(q*3.1)-.17;float cl=smoothstep(.44,.70,n);
     float edge=smoothstep(.40,.52,n)*(1.-smoothstep(.52,.72,n));
-    vec3 cc=mix(vec3(.30,.31,.34),vec3(.105,.115,.135),smoothstep(.5,.85,n));cc+=vec3(1.,.8,.55)*(edge*(.12+pow(s,5.)*1.5)+pow(s,12.)*.30);
+    vec3 cc=mix(vec3(.56,.56,.58),vec3(.20,.22,.27),smoothstep(.5,.85,n)); /* sommets éclairés, bases froides */cc+=vec3(1.,.8,.55)*(edge*(.12+pow(s,5.)*1.5)+pow(s,12.)*.30);
     c=mix(c,cc,cl*.88*smoothstep(.0,.16,h));
     c+=vec3(1.,.86,.62)*pow(s,900.)*22.*(1.-cl*.8);
+    { float ci=fbm(vec2(q.x*.32,q.y*1.7)*.6+7.3); c=mix(c,vec3(.95,.93,.9)+vec3(1.,.8,.55)*pow(s,6.)*.4,smoothstep(.56,.82,ci)*.22*smoothstep(.06,.45,h)*(1.-cl)); } /* cirrus hauts */
     if(clr>.5){ // ciel d'été toscan : bleu profond, voile chaud à l'horizon, quelques cumulus blancs
       c=mix(vec3(.80,.78,.72),vec3(.16,.36,.72),pow(h,.5));c+=vec3(1.,.82,.55)*(pow(s,6.)*.35+pow(s,64.)*1.2);
       float cw=smoothstep(.62,.80,n);vec3 wc=mix(vec3(1.,.97,.92),vec3(.62,.66,.74),smoothstep(.66,.9,n)*.7)+vec3(1.,.85,.6)*pow(s,8.)*.3;
       c=mix(c,wc,cw*.85*smoothstep(.02,.2,h));c+=vec3(1.,.9,.7)*pow(s,900.)*30.;
+      { float ci=fbm(vec2(q.x*.3,q.y*1.8)*.6+11.1); c=mix(c,vec3(1.,.98,.95),smoothstep(.6,.85,ci)*.18*smoothstep(.1,.5,h)*(1.-cw)); } /* voiles de cirrus */
       c=mix(vec3(.78,.74,.66)*(1.+pow(s,4.)*.6),c,smoothstep(-.005,.10,d.y));}
     else c=mix(fog*(1.+pow(s,4.)*.75),c,smoothstep(-.005,.13,d.y));
     gl_FragColor=vec4(c,1.);}`,
