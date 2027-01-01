@@ -646,8 +646,17 @@ export function buildTown(scene, K, city = 'pontarlier') {
           if (!i) { const cc = new THREE.Color(kk[1] === 'B' ? 0x9a5a48 : t), m = Math.max(cc.r, cc.g, cc.b, .001); bld.pig = cc.multiplyScalar(1 / m).lerp(new THREE.Color(1, 1, 1), .3).multiplyScalar(.9).getHex(); } /* pignons du toit du jeu à la couleur de la façade */
           GLBS.push(az ? { k: kk, x0, x1, z0: a0, z1: a1, h, face: faces[0], tint: t } : { k: kk, x0: a0, x1: a1, z0, z1, h, face: faces[0], tint: t }); }
         K.mute = 1; }
+      if ((k === 'alg' || k === 'tun') && fl >= 2 && fl <= 6 || k === 'val' && fl >= 1 && fl <= 3) { /* Alger, Tunis, Valparaíso : façades en modèles 3D sans toit (toit ou terrasse du jeu conservés) ; générateur isolé */
+        let sd = (Math.abs(Math.round(x0 * 8.9 + z0 * 5.7 + fl * 19)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; hr(); hr();
+        const along = az ? Dd : W, n = Math.max(1, Math.round(along / 8)), sl = along / n, val = k === 'val';
+        const PC = val ? [0x6a4a30, 0xe8e6e0, 0x3a4a5a, 0x7a3a2a] : [0x2f6fa8, 0x3a7fb8, 0x2e7a5a, 0x3f8f6a, 0x1f5f8a];
+        for (let i = 0; i < n; i++) { const r = hr(), kk = (val ? (r < .5 ? 'V1' : 'V2') : (r < (k === 'alg' ? .7 : .35) ? 'M1' : 'M2')) + '_' + fl, a0 = (az ? z0 : x0) + i * sl, a1 = a0 + sl, c2 = PC[hr() * PC.length | 0];
+          const t = val ? S.pal[hr() * S.pal.length | 0] : c;
+          if (!i) { const cc = new THREE.Color(val ? t : 0xeeeae2), m = Math.max(cc.r, cc.g, cc.b, .001); bld.pig = cc.multiplyScalar(1 / m).lerp(new THREE.Color(1, 1, 1), val ? .3 : .1).multiplyScalar(.9).getHex(); }
+          GLBS.push(az ? { k: kk, x0, x1, z0: a0, z1: a1, h, face: faces[0], tint: t, c2 } : { k: kk, x0: a0, x1: a1, z0, z1, h, face: faces[0], tint: t, c2 }); }
+        K.mute = 1; }
       const ita = k === 'ita', fq = ita ? 'f_ita' + (rnd() * 4 | 0) : fk; B(ita ? 'soub_ita' : 'plas', W, G, Dd, cx, 0, cz, { c: ita ? C(0xffffff, .92 + rnd() * .1) : C(c, .9), hit: 1, s: ita ? 3 : 4 }); if (fq) B(fq, W, fl * F, Dd, cx, G, cz, { c: ita ? C(0xffffff, .9 + rnd() * .14) : fkt(c), hit: 1, s: 6.4 }); else B(S.tex(fl), W, fl * F, Dd, cx, G, cz, { c, hit: 1, s: 3.2 });
-      const kraM = K.mute && k === 'kra'; if (kraM) K.mute = 0; else bld.pig = 0xa59c8e; /* Cracovie : le toit du jeu reste visible au-dessus du modèle */
+      const kraM = K.mute && (k === 'kra' || k === 'alg' || k === 'tun' || k === 'val'); if (kraM) K.mute = 0; else bld.pig = 0xa59c8e; /* toit ou terrasse du jeu restent visibles au-dessus du modèle */ /* Cracovie : le toit du jeu reste visible au-dessus du modèle */
       if (S.flat) { B('slab', W + .3, .55, Dd + .3, cx, h, cz, { c: C(c, .82) }); if (fl > 6) B('slab', W * .4, 3, Dd * .4, cx + W * .1, h + .5, cz, { c: 0x6a6a6a }); }
       else if (ita) roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), C(0xffffff, .82 + rnd() * .22), az, 'tuile_ita'); else roof(x0, x1, z0, z1, h, Math.min(S.rise, (az ? W : Dd) * S.pitch), S.roof[rnd(S.roof.length) | 0], az, 'tile', kraM ? bld.pig : 0xa59c8e);
       if (kraM) K.mute = 1;

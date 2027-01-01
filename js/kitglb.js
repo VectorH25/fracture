@@ -89,6 +89,23 @@ const MODELES = {
   WN_2: { src: './d_b_alpW.js', scene: 'WN_2', w: 4.5, d: 10, h: 9.4, cell: 180 },   // Ornans, Morteau, Mouthier, maison étroite, 2 étages
   WN_3: { src: './d_b_alpW.js', scene: 'WN_3', w: 4.5, d: 10, h: 12.4, cell: 180 },   // Ornans, Morteau, Mouthier, maison étroite, 3 étages
   WN_4: { src: './d_b_alpW.js', scene: 'WN_4', w: 4.5, d: 10, h: 15.4, cell: 180 },   // Ornans, Morteau, Mouthier, maison étroite, 4 étages
+  // Alger et Tunis (chaux, moucharabiehs, arcades basses) et Valparaíso (tôle ondulée et planches peintes), sans toit (largeur 8 m, profondeur 10 m)
+  M1_2: { src: './d_b_magM.js', scene: 'M1_2', w: 8, d: 10, h: 10.0, cell: 180 },   // immeuble d'Alger blanchi à arcades basses, 2 étages
+  M1_3: { src: './d_b_magM.js', scene: 'M1_3', w: 8, d: 10, h: 13.2, cell: 180 },   // immeuble d'Alger blanchi à arcades basses, 3 étages
+  M1_4: { src: './d_b_magM.js', scene: 'M1_4', w: 8, d: 10, h: 16.4, cell: 180 },   // immeuble d'Alger blanchi à arcades basses, 4 étages
+  M1_5: { src: './d_b_magM.js', scene: 'M1_5', w: 8, d: 10, h: 19.6, cell: 180 },   // immeuble d'Alger blanchi à arcades basses, 5 étages
+  M1_6: { src: './d_b_magM.js', scene: 'M1_6', w: 8, d: 10, h: 22.8, cell: 180 },   // immeuble d'Alger blanchi à arcades basses, 6 étages
+  M2_2: { src: './d_b_magM.js', scene: 'M2_2', w: 8, d: 10, h: 10.0, cell: 180 },   // maison de Tunis à moucharabieh, 2 étages
+  M2_3: { src: './d_b_magM.js', scene: 'M2_3', w: 8, d: 10, h: 13.2, cell: 180 },   // maison de Tunis à moucharabieh, 3 étages
+  M2_4: { src: './d_b_magM.js', scene: 'M2_4', w: 8, d: 10, h: 16.4, cell: 180 },   // maison de Tunis à moucharabieh, 4 étages
+  M2_5: { src: './d_b_magM.js', scene: 'M2_5', w: 8, d: 10, h: 19.6, cell: 180 },   // maison de Tunis à moucharabieh, 5 étages
+  M2_6: { src: './d_b_magM.js', scene: 'M2_6', w: 8, d: 10, h: 22.8, cell: 180 },   // maison de Tunis à moucharabieh, 6 étages
+  V1_1: { src: './d_b_magV.js', scene: 'V1_1', w: 8, d: 10, h: 6.8, cell: 180 },   // Valparaíso, tôle ondulée et mirador, 1 étage
+  V1_2: { src: './d_b_magV.js', scene: 'V1_2', w: 8, d: 10, h: 10.0, cell: 180 },   // Valparaíso, tôle ondulée et mirador, 2 étages
+  V1_3: { src: './d_b_magV.js', scene: 'V1_3', w: 8, d: 10, h: 13.2, cell: 180 },   // Valparaíso, tôle ondulée et mirador, 3 étages
+  V2_1: { src: './d_b_magV.js', scene: 'V2_1', w: 8, d: 10, h: 6.8, cell: 180 },   // Valparaíso, planches peintes et balcon, 1 étage
+  V2_2: { src: './d_b_magV.js', scene: 'V2_2', w: 8, d: 10, h: 10.0, cell: 180 },   // Valparaíso, planches peintes et balcon, 2 étages
+  V2_3: { src: './d_b_magV.js', scene: 'V2_3', w: 8, d: 10, h: 13.2, cell: 180 },   // Valparaíso, planches peintes et balcon, 3 étages
   // New York : modules de façade par travée et par étage (empilés sur les façades côté rue), découpés par cellules de 130 m pour que les instances hors champ ne soient pas dessinées
   nyL: { src: './d_b_nyc.js', scene: 'nyL', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // pierre calcaire claire
   nyB: { src: './d_b_nyc.js', scene: 'nyB', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // brique rouge, linteaux de pierre
