@@ -103,13 +103,13 @@ export function makeGround(renderer, scene, cob) {
   cob = new THREE.TextureLoader().load('img/paves.jpg'); cob.wrapS = cob.wrapT = THREE.RepeatWrapping; cob.colorSpace = THREE.SRGBColorSpace; cob.anisotropy = 8;
   const trot = new THREE.TextureLoader().load('img/trottoir.jpg'); trot.wrapS = trot.wrapT = THREE.RepeatWrapping; trot.colorSpace = THREE.SRGBColorSpace; trot.anisotropy = 8;
   const pvc = new THREE.TextureLoader().load('img/ph_pave_c.jpg'), pvn = new THREE.TextureLoader().load('img/ph_pave_n.jpg'); for (const t of [pvc, pvn]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; } pvc.colorSpace = THREE.SRGBColorSpace;
-  const U = { gI: { value: 1.45 }, pvc: { value: pvc }, pvn: { value: pvn }, herb: { value: herb }, trot: { value: trot }, asph: { value: asph }, refl: { value: rt.texture }, texM: { value: new THREE.Matrix4() }, time: { value: 0 }, town: { value: 0 }, rs: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1e4, 1e4, 1e4, 1e4)) }, rw: { value: new Array(8).fill(0) }, gzr: { value: Array.from({ length: 4 }, () => new THREE.Vector4(1e4, 1e4, 0, 0)) }, cwz: { value: new THREE.Vector4(1e4, 1e4, 1e4, 1e4) }, wt: { value: [new THREE.Vector4(207, 0, 192.55, 400), ...Array.from({ length: 7 }, () => new THREE.Vector4(1e4, 1e4, 0, 0))] }, dry: { value: 0 }, pv0: { value: new THREE.Vector3(.34, .27, .185) }, pv1: { value: new THREE.Vector3(.46, .385, .28) } };
+  const U = { cine: { value: 0 }, gI: { value: 1.45 }, pvc: { value: pvc }, pvn: { value: pvn }, herb: { value: herb }, trot: { value: trot }, asph: { value: asph }, refl: { value: rt.texture }, texM: { value: new THREE.Matrix4() }, time: { value: 0 }, town: { value: 0 }, rs: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1e4, 1e4, 1e4, 1e4)) }, rw: { value: new Array(8).fill(0) }, gzr: { value: Array.from({ length: 4 }, () => new THREE.Vector4(1e4, 1e4, 0, 0)) }, cwz: { value: new THREE.Vector4(1e4, 1e4, 1e4, 1e4) }, wt: { value: [new THREE.Vector4(207, 0, 192.55, 400), ...Array.from({ length: 7 }, () => new THREE.Vector4(1e4, 1e4, 0, 0))] }, dry: { value: 0 }, pv0: { value: new THREE.Vector3(.34, .27, .185) }, pv1: { value: new THREE.Vector3(.46, .385, .28) } };
   const mat = new THREE.MeshStandardMaterial({ map: cob, roughness: 0.92, metalness: 0, envMapIntensity: 0.1 });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 texM;varying vec4 vM;varying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;vM=texM*vec4(vW,1.);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D refl,asph,trot,herb,pvc,pvn;uniform float time,town,dry,gI;uniform vec4 rs[8],gzr[4],wt[8],cwz;uniform float rw[8];uniform vec3 pv0,pv1;float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,r=b-a;return length(q-r*clamp(dot(q,r)/dot(r,r),0.,1.));}varying vec4 vM;varying vec3 vW;${NOISE}
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D refl,asph,trot,herb,pvc,pvn;uniform float time,town,dry,gI,cine;uniform vec4 rs[8],gzr[4],wt[8],cwz;uniform float rw[8];uniform vec3 pv0,pv1;float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,r=b-a;return length(q-r*clamp(dot(q,r)/dot(r,r),0.,1.));}varying vec4 vM;varying vec3 vW;${NOISE}
       float pud,har;vec2 wn;`)
       .replace('#include <map_fragment>', `
       vec2 w=vW.xz;har=0.;for(int i=0;i<8;i++){vec2 qq=abs(w-wt[i].xy)-wt[i].zw;har=max(har,1.-smoothstep(-.05,.05,max(qq.x,qq.y)));}
@@ -143,10 +143,10 @@ export function makeGround(renderer, scene, cob) {
         alb=mix(alb,vec3(.018,.024,.026),har);wn=mix(wn,rh*.30,har);
       }
       diffuseColor.rgb=alb;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.92,.09,pud),.12,har);')
+      .replace('#include <roughnessmap_fragment>', 'float rgx=cine*(.2+.18*smoothstep(.35,.75,ns(w*1.3+7.)))*(1.-pud);float roughnessFactor=mix(mix(.92-rgx,.09,pud),.12,har);') /* pavés usés : plus lisses par endroits, le soleil rasant y accroche */
       /* chaussée à l'ombre plus lisible : seule la lumière indirecte est remontée, là où le soleil direct manque (le plein soleil ne bouge pas) */
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat dlx=dot(reflectedLight.directDiffuse,vec3(.333)),ilx=dot(reflectedLight.indirectDiffuse,vec3(.333));reflectedLight.indirectDiffuse*=mix(gI*vec3(1.06,1.,.84),vec3(1.),smoothstep(.6,2.5,dlx/max(ilx,1e-4)));')
-      .replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(normalize(vec3(wn.x,1.,wn.y)),0.)).xyz);')
+      .replace('#include <normal_fragment_maps>', 'float cN=1.+.7*cine*(1.-pud);normal=normalize((viewMatrix*vec4(normalize(vec3(wn.x*cN,1.,wn.y*cN)),0.)).xyz);')
       .replace('#include <opaque_fragment>', `
       vec3 vd=normalize(cameraPosition-vW);float cs=clamp(vd.y,0.,1.);float wet=max(pud,har);
       float dist=length(cameraPosition-vW);
@@ -284,6 +284,7 @@ export async function buildWorld(scene) {
 
   // --- bus rouges, flancs tirés de l'image
   function bus(x, z, ry, c = 0xffffff, y = 0) {
+    if (!y) etat.autos?.push({ bus: 1, x, z, ry }); // ombre de contact au sol (autos.js)
     const m = M4(x, y, z, 0, ry), L = 11.6, H = 2.95, W = 2.5, add = (mat, g, lm, cc) => put(mat, g, m.clone().multiply(lm), cc);
     for (const s of [1, -1]) for (const h of [0, 1]) { const g = new THREE.PlaneGeometry(L / 2, H - .1); const u = g.attributes.uv; if (h) for (let i = 0; i < 4; i++) u.setX(i, 1 - u.getX(i)); add('bus', g, M4((h ? -1 : 1) * s * L / 4 * 1, H / 2 + .05, s * W / 2 + s * .005, 0, s > 0 ? 0 : Math.PI), c); }
     const red = new THREE.Color(0x6e1a18).multiply(new THREE.Color(c));

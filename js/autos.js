@@ -29,7 +29,7 @@ function charge() {
 }
 
 const MATS = {
-  peinture: () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .36, metalness: .35, envMapIntensity: .9, name: 'auto_peinture' }),
+  peinture: () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .36, metalness: .35, envMapIntensity: .9, clearcoat: window.__CINE ? .7 : 0, clearcoatRoughness: .12, name: 'auto_peinture' }), // vernis : reflets nets du ciel en mode cinéma
   vitre: () => new THREE.MeshStandardMaterial({ color: 0x0b1015, roughness: .06, metalness: .3, envMapIntensity: 1.4, name: 'auto_vitre' }),
   jante: () => new THREE.MeshStandardMaterial({ color: 0x8c8e92, roughness: .35, metalness: .75, envMapIntensity: .8, name: 'auto_jante' }),
   divers: () => new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: .55, metalness: 0, envMapIntensity: .6, name: 'auto_divers' }),
@@ -38,6 +38,8 @@ const MATS = {
 // liste = [{ x, z, ry, c, burnt }] ; le modèle est choisi par voiture d'après sa position (tirage stable)
 export async function poseAutos(group, liste) {
   if (!liste?.length) return;
+  ombres(group, liste);
+  liste = liste.filter(e => !e.bus); if (!liste.length) return;
   try {
     const M = await charge(), par = { berline: [], citadine: [], brulee: [] };
     for (const e of liste) { const h = Math.abs(Math.sin(e.x * 12.9898 + e.z * 78.233) * 43758.5453) % 1; par[e.burnt ? 'brulee' : h < .4 ? 'citadine' : 'berline'].push(e); }
@@ -45,7 +47,7 @@ export async function poseAutos(group, liste) {
     for (const [nom, L] of Object.entries(par)) {
       if (!L.length) continue;
       for (const [k, g] of Object.entries(M[nom === 'brulee' ? 'berline' : nom])) {
-        const mat = MATS[k](); if (nom === 'brulee') Object.assign(mat, { roughness: .95, metalness: 0, envMapIntensity: .15 }); /* carcasse calcinée : mate, sans reflet */
+        const mat = MATS[k](); if (nom === 'brulee') Object.assign(mat, { roughness: .95, metalness: 0, envMapIntensity: .15, clearcoat: 0 }); else if (k === 'peinture') window.__cineHooks?.push(on => { mat.clearcoat = on ? .7 : 0; }); /* carcasse calcinée : mate, sans reflet */
         const im = new THREE.InstancedMesh(g, mat, L.length);
         L.forEach((e, i) => {
           im.setMatrixAt(i, mt.compose(p.set(e.x, 0, e.z), q.setFromAxisAngle(Y, e.ry), un));
@@ -58,4 +60,15 @@ export async function poseAutos(group, liste) {
       }
     }
   } catch (err) { console.error('[autos]', err); }
+}
+
+// ombres de contact : un décalque sombre et diffus sous chaque voiture et chaque bus, pour les ancrer au sol (un appel de dessin)
+let texOmbre = null;
+function ombres(group, liste) {
+  texOmbre ||= (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); g.filter = 'blur(14px)'; g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.roundRect(34, 30, 188, 68, 26); g.fill(); g.filter = 'blur(5px)'; g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.roundRect(48, 40, 160, 48, 14); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat = new THREE.MeshBasicMaterial({ color: 0x000000, map: texOmbre, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: true, name: 'ombre_contact' });
+  const im = new THREE.InstancedMesh(geo, mat, liste.length), mt = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3();
+  liste.forEach((e, i) => im.setMatrixAt(i, mt.compose(p.set(e.x, .025, e.z), q.setFromAxisAngle(Y, e.ry), e.bus ? sc.set(15.5, 1, 5.2) : sc.set(6.2, 1, 3.6))));
+  im.instanceMatrix.needsUpdate = true; im.renderOrder = 1; im.computeBoundingSphere(); im.userData.glb = 'ombres'; im.visible = !!window.__CINE; group.add(im);
+  window.__cineHooks?.push(on => { im.visible = on; });
 }
