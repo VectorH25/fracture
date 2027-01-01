@@ -52,6 +52,43 @@ const MODELES = {
   aS: { src: './d_b_adr.js', scene: 'aS', w: 2.65, d: .6, h: 4.4, ombre: 0 },   // store de toile rayée
   aC: { src: './d_b_adr.js', scene: 'aC', w: 2.65, d: .6, h: 1, ombre: 0 },     // corniche à modillons
   aQ: { src: './d_b_adr.js', scene: 'aQ', w: .75, d: .6, h: 3.7, ombre: 0 },    // chaînage d'angle
+  // villes comtoises : deux façades par famille, sans toit (largeur 9 m, profondeur 10 m ; hauteur d'égout 6,4 à 15,4 m)
+  B1_1: { src: './d_b_alpB.js', scene: 'B1_1', w: 9, d: 10, h: 6.4, cell: 180 },   // Besançon, pierre bleutée, type 1, 1 étage
+  B1_2: { src: './d_b_alpB.js', scene: 'B1_2', w: 9, d: 10, h: 9.4, cell: 180 },   // Besançon, pierre bleutée, type 1, 2 étages
+  B1_3: { src: './d_b_alpB.js', scene: 'B1_3', w: 9, d: 10, h: 12.4, cell: 180 },   // Besançon, pierre bleutée, type 1, 3 étages
+  B1_4: { src: './d_b_alpB.js', scene: 'B1_4', w: 9, d: 10, h: 15.4, cell: 180 },   // Besançon, pierre bleutée, type 1, 4 étages
+  B2_1: { src: './d_b_alpB.js', scene: 'B2_1', w: 9, d: 10, h: 6.4, cell: 180 },   // Besançon, pierre bleutée, type 2, 1 étage
+  B2_2: { src: './d_b_alpB.js', scene: 'B2_2', w: 9, d: 10, h: 9.4, cell: 180 },   // Besançon, pierre bleutée, type 2, 2 étages
+  B2_3: { src: './d_b_alpB.js', scene: 'B2_3', w: 9, d: 10, h: 12.4, cell: 180 },   // Besançon, pierre bleutée, type 2, 3 étages
+  B2_4: { src: './d_b_alpB.js', scene: 'B2_4', w: 9, d: 10, h: 15.4, cell: 180 },   // Besançon, pierre bleutée, type 2, 4 étages
+  R1_1: { src: './d_b_alpR.js', scene: 'R1_1', w: 9, d: 10, h: 6.4, cell: 180 },   // Belfort et Montbéliard, grès rose, type 1, 1 étage
+  R1_2: { src: './d_b_alpR.js', scene: 'R1_2', w: 9, d: 10, h: 9.4, cell: 180 },   // Belfort et Montbéliard, grès rose, type 1, 2 étages
+  R1_3: { src: './d_b_alpR.js', scene: 'R1_3', w: 9, d: 10, h: 12.4, cell: 180 },   // Belfort et Montbéliard, grès rose, type 1, 3 étages
+  R1_4: { src: './d_b_alpR.js', scene: 'R1_4', w: 9, d: 10, h: 15.4, cell: 180 },   // Belfort et Montbéliard, grès rose, type 1, 4 étages
+  R2_1: { src: './d_b_alpR.js', scene: 'R2_1', w: 9, d: 10, h: 6.4, cell: 180 },   // Belfort et Montbéliard, grès rose, type 2, 1 étage
+  R2_2: { src: './d_b_alpR.js', scene: 'R2_2', w: 9, d: 10, h: 9.4, cell: 180 },   // Belfort et Montbéliard, grès rose, type 2, 2 étages
+  R2_3: { src: './d_b_alpR.js', scene: 'R2_3', w: 9, d: 10, h: 12.4, cell: 180 },   // Belfort et Montbéliard, grès rose, type 2, 3 étages
+  R2_4: { src: './d_b_alpR.js', scene: 'R2_4', w: 9, d: 10, h: 15.4, cell: 180 },   // Belfort et Montbéliard, grès rose, type 2, 4 étages
+  W1_1: { src: './d_b_alpW.js', scene: 'W1_1', w: 9, d: 10, h: 6.4, cell: 180 },   // Ornans, Morteau, Mouthier, fermes comtoises, type 1, 1 étage
+  W1_2: { src: './d_b_alpW.js', scene: 'W1_2', w: 9, d: 10, h: 9.4, cell: 180 },   // Ornans, Morteau, Mouthier, fermes comtoises, type 1, 2 étages
+  W1_3: { src: './d_b_alpW.js', scene: 'W1_3', w: 9, d: 10, h: 12.4, cell: 180 },   // Ornans, Morteau, Mouthier, fermes comtoises, type 1, 3 étages
+  W1_4: { src: './d_b_alpW.js', scene: 'W1_4', w: 9, d: 10, h: 15.4, cell: 180 },   // Ornans, Morteau, Mouthier, fermes comtoises, type 1, 4 étages
+  W2_1: { src: './d_b_alpW.js', scene: 'W2_1', w: 9, d: 10, h: 6.4, cell: 180 },   // Ornans, Morteau, Mouthier, fermes comtoises, type 2, 1 étage
+  W2_2: { src: './d_b_alpW.js', scene: 'W2_2', w: 9, d: 10, h: 9.4, cell: 180 },   // Ornans, Morteau, Mouthier, fermes comtoises, type 2, 2 étages
+  W2_3: { src: './d_b_alpW.js', scene: 'W2_3', w: 9, d: 10, h: 12.4, cell: 180 },   // Ornans, Morteau, Mouthier, fermes comtoises, type 2, 3 étages
+  W2_4: { src: './d_b_alpW.js', scene: 'W2_4', w: 9, d: 10, h: 15.4, cell: 180 },   // Ornans, Morteau, Mouthier, fermes comtoises, type 2, 4 étages
+  BN_1: { src: './d_b_alpB.js', scene: 'BN_1', w: 4.5, d: 10, h: 6.4, cell: 180 },   // Besançon, maison étroite, 1 étage
+  BN_2: { src: './d_b_alpB.js', scene: 'BN_2', w: 4.5, d: 10, h: 9.4, cell: 180 },   // Besançon, maison étroite, 2 étages
+  BN_3: { src: './d_b_alpB.js', scene: 'BN_3', w: 4.5, d: 10, h: 12.4, cell: 180 },   // Besançon, maison étroite, 3 étages
+  BN_4: { src: './d_b_alpB.js', scene: 'BN_4', w: 4.5, d: 10, h: 15.4, cell: 180 },   // Besançon, maison étroite, 4 étages
+  RN_1: { src: './d_b_alpR.js', scene: 'RN_1', w: 4.5, d: 10, h: 6.4, cell: 180 },   // Belfort et Montbéliard, maison étroite, 1 étage
+  RN_2: { src: './d_b_alpR.js', scene: 'RN_2', w: 4.5, d: 10, h: 9.4, cell: 180 },   // Belfort et Montbéliard, maison étroite, 2 étages
+  RN_3: { src: './d_b_alpR.js', scene: 'RN_3', w: 4.5, d: 10, h: 12.4, cell: 180 },   // Belfort et Montbéliard, maison étroite, 3 étages
+  RN_4: { src: './d_b_alpR.js', scene: 'RN_4', w: 4.5, d: 10, h: 15.4, cell: 180 },   // Belfort et Montbéliard, maison étroite, 4 étages
+  WN_1: { src: './d_b_alpW.js', scene: 'WN_1', w: 4.5, d: 10, h: 6.4, cell: 180 },   // Ornans, Morteau, Mouthier, maison étroite, 1 étage
+  WN_2: { src: './d_b_alpW.js', scene: 'WN_2', w: 4.5, d: 10, h: 9.4, cell: 180 },   // Ornans, Morteau, Mouthier, maison étroite, 2 étages
+  WN_3: { src: './d_b_alpW.js', scene: 'WN_3', w: 4.5, d: 10, h: 12.4, cell: 180 },   // Ornans, Morteau, Mouthier, maison étroite, 3 étages
+  WN_4: { src: './d_b_alpW.js', scene: 'WN_4', w: 4.5, d: 10, h: 15.4, cell: 180 },   // Ornans, Morteau, Mouthier, maison étroite, 4 étages
   // New York : modules de façade par travée et par étage (empilés sur les façades côté rue), découpés par cellules de 130 m pour que les instances hors champ ne soient pas dessinées
   nyL: { src: './d_b_nyc.js', scene: 'nyL', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // pierre calcaire claire
   nyB: { src: './d_b_nyc.js', scene: 'nyB', w: 3, d: .6, h: 3.2, cell: 130, ombre: 0 },   // brique rouge, linteaux de pierre

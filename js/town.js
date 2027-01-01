@@ -74,6 +74,13 @@ export function buildTown(scene, K, city = 'pontarlier') {
     B('plain', W - 2 * T, .15, D - 2 * T, cx, h - .15, cz, { c: 0x5a4a3a }); B('plain', 1.4, .75, .8, fw ? x0 + T + 1.6 : x1 - T - 1.6, 0, z1 - T - 1.2, { c: 0x6a4a30, hit: 1 }); chaise((fw ? x0 + T + 1.6 : x1 - T - 1.6) + (fw ? 1.05 : -1.05), 0, z1 - T - 1.2, fw ? H : -H); chaise(fw ? x0 + T + 1.6 : x1 - T - 1.6, 0, z1 - T - 2.05, 0);
   }
   // habillage alpin (visuel seulement, aucune collision) : chaînages d'angle en pierre de taille, soubassement, balcons de bois, chevrons d'avant-toit
+  // villes comtoises en modèles 3D sans toit (le toit du jeu reste) : famille de façades et couleurs de volets
+  const FAMC = { besancon: 'B', belfort: 'R', montbeliard: 'R', ornans: 'W', morteau: 'W', mouthier: 'W' }[city], VOLC = { B: [0x7a8288, 0x9aa0a4, 0x5f676c], R: [0x3f5a3c, 0x56704e, 0x8a6a48], W: [0x8a6040, 0x9a7048, 0x7a5638] }[FAMC];
+  const famSegs = (x0, x1, z0, z1, az, face, fl, h, tint, seed) => { /* façade découpée en maisons de ~9 m, générateur isolé */
+    let sd = (Math.abs(Math.round(seed)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; hr(); hr();
+    const along = az ? z1 - z0 : x1 - x0, etroit = along / Math.max(1, Math.round(along / 9)) < 6.5, n = Math.max(1, Math.round(along / (etroit ? 4.5 : 9))), sl = along / n, vc = VOLC[hr() * 3 | 0];
+    for (let i = 0; i < n; i++) { const k = etroit ? FAMC + 'N_' + fl : FAMC + (hr() < .5 ? 1 : 2) + '_' + fl, a0 = (az ? z0 : x0) + i * sl, a1 = a0 + sl; /* parcelles étroites : maison de 4,5 m à deux travées */
+      GLBS.push(az ? { k, x0, x1, z0: a0, z1: a1, h, face, tint, c2: vc } : { k, x0: a0, x1: a1, z0, z1, h, face, tint, c2: vc }); } };
   const ALP = ['pontarlier', 'besancon', 'ornans', 'belfort', 'morteau', 'montbeliard', 'mouthier', 'vaureal'].includes(city), BOIS = 0x4e3626, BOIS2 = 0x3a281c;
   function alpin(q, L, f, h, G, F, fl, az, main, stone, ent) {
     const m0 = q.at(0, 0, 0).elements; let sd = (Math.abs(Math.round(m0[12] * 7.3 + m0[14] * 13.1)) % 2147483646) + 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; // tirage propre à la façade : ne touche pas la suite aléatoire de la ville (collisions identiques)
@@ -107,9 +114,12 @@ export function buildTown(scene, K, city = 'pontarlier') {
           const cf = {}; /* l'immeuble d'angle a deux flancs à volets : il garde l'orientation de la rue principale */
           K.mute = 1;
           for (const [k, i, w] of segs) { const off = ws.slice(0, i).reduce((a, b) => a + b, 0), a0 = (az ? z0 : x0) + off * along / sumw, a1 = a0 + ws.slice(i, i + w).reduce((a, b) => a + b, 0) * along / sumw, c = pal[hr() * pal.length | 0];
-            GLBS.push(az ? { k, x0, x1, z0: a0, z1: a1, h: 3.9 + fl * 3.05, face: cf[i] || faces[0], tint: c } : { k, x0: a0, x1: a1, z0, z1, h: 3.9 + fl * 3.05, face: cf[i] || faces[0], tint: c }); } } } }
+            GLBS.push(az ? { k, x0, x1, z0: a0, z1: a1, h: 3.9 + fl * 3.05, face: cf[i] || faces[0], tint: c } : { k, x0: a0, x1: a1, z0, z1, h: 3.9 + fl * 3.05, face: cf[i] || faces[0], tint: c }); } } }
+      else if (!gk && FAMC && !ent && !o.blind && fl >= 1 && fl <= 4 && (az ? z1 - z0 : x1 - x0) >= 3.5) { famSegs(x0, x1, z0, z1, az, faces[0], fl, 3.9 + fl * 3.05, tint, x0 * 9.7 + z0 * 4.3 + fl * 13); K.mute = 1; } }
     if (ent) shell(x0, x1, z0, z1, fl, G, F, h, main, tint, o); else B(o.ash ? 'ash' : 'plas', x1 - x0, h, z1 - z0, (x0 + x1) / 2, 0, (z0 + z1) / 2, { c: tint, hit: 1, s: 4 });
+    const amH = K.mute && FAMC; if (amH) K.mute = 0; /* villes comtoises : toit du jeu et cheminées restent visibles au-dessus du modèle */
     const rc = [0x7a3426, 0x6b3a2c, 0x5e4038, 0x84402c][rnd(4) | 0], rise = Math.min(5.2, (az ? x1 - x0 : z1 - z0) * .36); if (o.flat) B('slab', x1 - x0 + .3, .55, z1 - z0 + .3, (x0 + x1) / 2, h, (z0 + z1) / 2, { c: C(tint, .82) }); else roof(x0, x1, z0, z1, h, rise, rc, az);
+    if (amH) K.mute = 1;
     for (const f of faces) {
       const q = face(x0, x1, z0, z1, f), L = q.L, n = Math.max(1, Math.round(L / 2.7)), w = L / n, sc = SHUT[rnd(5) | 0], hasS = rnd() < .6;
       for (let k = 0; k < fl; k++) for (let i = 0; i < n; i++) { const u = -L / 2 + w * (i + .5), y = G + k * F + .75, li = rnd() < .13; if (k < 2 && rnd() < .22) { q.b('ash', 1.7, .12, .62, u, y - .26, .31, stone); q.b('metal', 1.7, .04, .04, u, y + .72, .6, 0x1a1a1a); for (let j = 0; j < 8; j++) q.b('metal', .025, .95, .025, u - .8 + j * .228, y - .14, .6, 0x1a1a1a); if (rnd() < .5) q.b('plain', 1.2, .22, .2, u, y - .14, .45, 0x6a3b22); } else if (rnd() < .07) q.b('metal', .8, .55, .36, u + .9, y - .75, .2, 0xd6d4cc); q.b('ash', 1.32, 1.98, .1, u, y - .12, .03, stone); if (!ent) q.q(li ? 'lit' : 'win', 1.02, 1.7, u, y, .09, 0xffffff); q.b('ash', 1.46, .1, .26, u, y - .13, .11, stone); q.b('ash', 1.4, .12, .16, u, y + 1.74, .07, stone); if (hasS) for (const s of [-1, 1]) { q.b('plain', .52, 1.72, .05, u + s * .84, y, .06, sc); for (let j = 0; j < 5; j++) q.b('plain', .44, .03, .02, u + s * .84, y + .2 + j * .32, .09, C(sc, .6)); } }
@@ -120,6 +130,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
       else for (let i = 0; i < n; i++) { const u = -L / 2 + w * (i + .5); q.b('ash', 1.3, 2, .1, u, .9, .03, stone); q.q('win', 1, 1.75, u, 1, .09, 0xffffff); }
       const dn = o.flat ? 0 : Math.max(1, Math.round(L / 5)); for (let i = 0; i < dn; i++) { const u = -L / 2 + L * (i + .5) / dn, ob = -1.35, y = h + .25; q.b(city === 'pontarlier' ? 'metal' : 'plas', 1.15, 1.35, 1.7, u, y, ob, city === 'pontarlier' ? 0xaeb4b8 : tint); q.q('win', .8, 1, u, y + .18, ob + .87, 0xffffff); const r = uvBox(1, .07, 2, 2); for (const s of [-1, 1]) put(city === 'pontarlier' ? 'metal' : 'tile', uvBox(.86, .07, 2, 2), q.at(u + s * .34, y + 1.55, ob + .05).multiply(M4(0, 0, 0, 0, 0, -s * .62)), city === 'pontarlier' ? 0x9ea4a8 : rc); }
     }
+    if (amH) K.mute = 0;
     for (let i = 0; i < (o.flat ? 0 : 2); i++) { const x = (x0 + x1) / 2 + (az ? rnd(-1, 1) : (i - .5) * (x1 - x0) * .7), z = (z0 + z1) / 2 + (az ? (i - .5) * (z1 - z0) * .7 : rnd(-1, 1)); B('brick', .7, 2, .9, x, h + rise - .9, z, { c: city === 'pontarlier' ? 0xb0442e : 0xa88f80 }); for (const s of [-.2, .2]) cyl('plain', .1, .12, .4, x, h + rise + 1.1, z + s, 0x7d4633, 8); }
     K.mute = 0;
   }
@@ -398,6 +409,8 @@ export function buildTown(scene, K, city = 'pontarlier') {
   function lite(x0, x1, z0, z1, faces, fl, tint, shopF) {
     const G = 3.4, F = 3, h = G + fl * F, az = faces[0] === 'e' || faces[0] === 'w', stone = C(0xcdbb95, .95);
     const vmod = city === 'vaureal' && fl >= 1 && fl <= 3;
+    const amod = FAMC && fl >= 1 && fl <= 4 && (az ? z1 - z0 : x1 - x0) >= 3.5;
+    if (amod) { famSegs(x0, x1, z0, z1, az, faces[0], fl, h, tint, x0 * 6.1 + z0 * 7.9 + fl * 17); K.mute = 1; }
     if (vmod) { /* Vauréal : immeubles modernes en modèles 3D (travées de ~10 m) ; générateur isolé ; le toit du jeu reste (zinc anthracite), masqué côté rue par un acrotère */
       let sd = (Math.abs(Math.round(x0 * 6.9 + z0 * 8.7 + fl * 11)) % 2147483646) + 1; const hr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; hr(); hr();
       const along = az ? z1 - z0 : x1 - x0, n = Math.max(1, Math.round(along / 10)), sl = along / n;
@@ -405,7 +418,7 @@ export function buildTown(scene, K, city = 'pontarlier') {
         GLBS.push(az ? { k: kk, x0, x1, z0: a0, z1: a1, h, face: faces[0], tint } : { k: kk, x0: a0, x1: a1, z0, z1, h, face: faces[0], tint }); }
       K.mute = 1; }
     B('plas', x1 - x0, h, z1 - z0, (x0 + x1) / 2, 0, (z0 + z1) / 2, { c: tint, hit: 1, s: 4 });
-    { const rc = [0x7a3426, 0x6b3a2c, 0x5e4038, 0x84402c][rnd(4) | 0]; K.mute = 0; roof(x0, x1, z0, z1, h, Math.min(4.6, (az ? x1 - x0 : z1 - z0) * .34), vmod ? 0x4c5054 : rc, az, 'tile', vmod ? 0xd8d6d0 : 0xa59c8e); K.mute = vmod ? 1 : 0; }
+    { const rc = [0x7a3426, 0x6b3a2c, 0x5e4038, 0x84402c][rnd(4) | 0]; K.mute = 0; roof(x0, x1, z0, z1, h, Math.min(4.6, (az ? x1 - x0 : z1 - z0) * .34), vmod ? 0x4c5054 : rc, az, 'tile', vmod ? 0xd8d6d0 : 0xa59c8e); K.mute = vmod || amod ? 1 : 0; }
     for (const f of ['n', 's', 'e', 'w']) if (!faces.includes(f)) { const q = face(x0, x1, z0, z1, f), L = q.L, n = Math.max(1, Math.round(L / 3.4)), w = L / n; for (let k = 0; k < fl; k++) for (let i = 0; i < n; i++) if (rnd() < .7) q.q(rnd() < .08 ? 'lit' : 'win', .9, 1.4, -L / 2 + w * (i + .5), G + k * F + .8, .05, 0xffffff); }
     for (const f of faces) { const q = face(x0, x1, z0, z1, f), L = q.L, n = Math.max(1, Math.round(L / 2.8)), w = L / n;
       for (let k = 0; k < fl; k++) for (let i = 0; i < n; i++) q.q(rnd() < .1 ? 'lit' : 'win', 1, 1.6, -L / 2 + w * (i + .5), G + k * F + .7, .05, 0xffffff);
