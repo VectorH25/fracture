@@ -90,8 +90,23 @@ export function buildTown(scene, K, city = 'pontarlier') {
         B('plain', 2.2, .02, 1.5, cx, y + .01, cz, { c: [0x7a2e2a, 0x2e4a6a, 0x5a6a3a][k % 3] });                    // tapis
         B('plain', .9, .45, 2.0, sx + sg * .5, y, z0 + T + 1.4, { c: 0x4a5a6a }); B('plain', .25, .5, 2.0, sx + sg * .15, y + .45, z0 + T + 1.4, { c: 0x44525f });   // canapé
         B('plain', .35, 1.8, 1.2, sx + sg * .2, y, z1 - T - 3.2, { c: 0x5a4030 }); for (let r = 0; r < 3; r++) B('plain', .28, .22, 1.0, sx + sg * .2, y + .35 + r * .5, z1 - T - 3.2, { c: [0x8a3a2a, 0x2a5a6a, 0xc8a050][r] });   // étagère et livres
-        B('plain', .12, 1.5, .12, sx + sg * .3, y, z0 + T + .3, { c: 0x2a2a2a }); B('plain', .4, .3, .4, sx + sg * .3, y + 1.5, z0 + T + .3, { c: 0xe8dcb0 });   // lampadaire
-      } }
+        B('plain', .12, 1.5, .12, sx + sg * .3, y, z0 + T + .3, { c: 0x2a2a2a }); B('lueur', .4, .3, .4, sx + sg * .3, y + 1.5, z0 + T + .3, { c: 0xfff0d0 });   // lampadaire à abat-jour lumineux
+      }
+      // postes d'occupation (IA chez l'hôte) : une fenêtre de la façade principale par étage, décalée d'un étage à l'autre, et un garde au pied de l'escalier
+      { const L = main === 'n' || main === 's' ? W : D, n = Math.max(1, Math.round(L / 2.7)), w = L / n, ya = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[main], b = pts.occ ||= [];
+        const poste = u => main === 's' ? [cx + u, z1 - T - .6] : main === 'n' ? [cx + u, z0 + T + .6] : main === 'e' ? [x1 - T - .6, cz + u] : [x0 + T + .6, cz + u];
+        const arm = (k, [px, pz]) => k % 2 === 1 && Math.abs(px - (fw ? x0 + T + .25 : x1 - T - .25)) < .9 && Math.abs(pz - (z1 - T - 1.5)) < 1.3;   /* armoire des étages impairs : on ne poste personne devant */
+        const pris = new Set();   /* une fenêtre différente par étage : le poste se retrouve par sa seule position x, z (le réseau ne transmet pas la hauteur) */
+        for (let k = fl - 1; k >= 0; k--) { let q = null; for (let t = 0; t < n && !q; t++) { const i = (Math.floor(n / 2) + k + t) % n, c = poste(-L / 2 + w * (i + .5)); if (!pris.has(i) && !arm(k, c)) { q = c; pris.add(i); } }
+          if (q) b.push([q[0], G + k * F, q[1], ya, 'f', x0, z0]); }
+        const [la, lb] = lane(0), [za] = fz(0), ex = fw ? la - 1 : lb + 1, ez = za + 1, dx = { s: cx, n: cx, e: x1, w: x0 }[main], dz = { s: z1, n: z0, e: cz, w: cz }[main];
+        b.push([ex, 0, ez, Math.atan2(dx - ex, dz - ez), 'e', x0, z0]); }
+      // éclairage sans lumière dynamique : plafond clair légèrement émissif et plancher clair sur la moitié opposée à l'escalier, plafonnier lumineux à chaque niveau
+      const xa = fw ? x0 + T : x0 + T + 2.5, xb = fw ? x1 - T - 2.5 : x1 - T, xm = (xa + xb) / 2;
+      for (let k = 0; k <= fl; k++) { const sol = k ? G + (k - 1) * F : .04, pl = k < fl ? G + k * F - .23 : h - .17;
+        if (xb - xa > 1) { B('plafond', xb - xa, .02, D - 2 * T, xm, pl, cz, { c: 0xece6da }); B('plain', xb - xa, .015, D - 2 * T, xm, sol + .005, cz, { c: 0xb89a72 }); }
+        B('lueur', .7, .06, .7, xm, pl - .06, cz, { c: 0xfff4dc }); } }
+    return cible;
   }
   // habillage alpin (visuel seulement, aucune collision) : chaînages d'angle en pierre de taille, soubassement, balcons de bois, chevrons d'avant-toit
   // villes comtoises en modèles 3D sans toit (le toit du jeu reste) : famille de façades et couleurs de volets
@@ -136,9 +151,10 @@ export function buildTown(scene, K, city = 'pontarlier') {
           for (const [k, i, w] of segs) { const off = ws.slice(0, i).reduce((a, b) => a + b, 0), a0 = (az ? z0 : x0) + off * along / sumw, a1 = a0 + ws.slice(i, i + w).reduce((a, b) => a + b, 0) * along / sumw, c = pal[hr() * pal.length | 0];
             GLBS.push(az ? { k, x0, x1, z0: a0, z1: a1, h: 3.9 + fl * 3.05, face: cf[i] || faces[0], tint: c } : { k, x0: a0, x1: a1, z0, z1, h: 3.9 + fl * 3.05, face: cf[i] || faces[0], tint: c }); } } }
       else if (!gk && FAMC && !ent && !o.blind && fl >= 1 && fl <= 4 && (az ? z1 - z0 : x1 - x0) >= 3.5) { famSegs(x0, x1, z0, z1, az, faces[0], fl, 3.9 + fl * 3.05, tint, x0 * 9.7 + z0 * 4.3 + fl * 13); K.mute = 1; } }
-    if (ent) shell(x0, x1, z0, z1, fl, G, F, h, main, tint, o); else B(o.ash ? 'ash' : 'plas', x1 - x0, h, z1 - z0, (x0 + x1) / 2, 0, (z0 + z1) / 2, { c: tint, hit: 1, s: 4 });
+    let cib = false; if (ent) cib = shell(x0, x1, z0, z1, fl, G, F, h, main, tint, o); else B(o.ash ? 'ash' : 'plas', x1 - x0, h, z1 - z0, (x0 + x1) / 2, 0, (z0 + z1) / 2, { c: tint, hit: 1, s: 4 });
     const amH = K.mute && FAMC; if (amH) K.mute = 0; /* villes comtoises : toit du jeu et cheminées restent visibles au-dessus du modèle */
     const rc = [0x7a3426, 0x6b3a2c, 0x5e4038, 0x84402c][rnd(4) | 0], rise = Math.min(5.2, (az ? x1 - x0 : z1 - z0) * .36); if (o.flat) B('slab', x1 - x0 + .3, .55, z1 - z0 + .3, (x0 + x1) / 2, h, (z0 + z1) / 2, { c: C(tint, .82) }); else roof(x0, x1, z0, z1, h, rise, rc, az);
+    if (cib && !o.flat) roofs[roofs.length - 1].coque = 1; /* intérieur occupé : le toit ne bouche plus les fenêtres (tirs dans les deux sens) */
     if (amH) K.mute = 1;
     for (const f of faces) {
       const q = face(x0, x1, z0, z1, f), L = q.L, n = Math.max(1, Math.round(L / 2.7)), w = L / n, sc = SHUT[rnd(5) | 0], hasS = rnd() < .6;

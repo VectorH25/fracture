@@ -185,6 +185,8 @@ export async function buildWorld(scene) {
     stone: std({ map: (() => { const t = new THREE.TextureLoader().load('img/facade.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })() }), bay: std({ map: T.bay, roughness: .8 }), bus: std({ map: T.bus, roughness: .42, envMapIntensity: .8 }), con: std({ map: T.con, roughness: .9 }),
     metal: std({ roughness: .5, metalness: .45, envMapIntensity: .9 }), corr: std({ map: corr, roughness: .6, metalness: .35 }), brick: std({ map: brick }), plain: std({}),
     glass: std({ roughness: .12, metalness: .5, envMapIntensity: 1.3 }), slab: std({ map: T.con, roughness: .55, envMapIntensity: .7 }),
+    // intérieurs : abat-jour et plafonniers lumineux, plafonds clairs légèrement émissifs (aucune lumière dynamique)
+    lueur: std({ emissive: 0xffd08a, emissiveIntensity: 1.4 }), plafond: std({ emissive: 0x5a5040, emissiveIntensity: 1 }),
   };
   const bag = {}; for (const k in MAT) bag[k] = [];
   const etat = { mute: 0 }, put = (mat, g, m, c) => { if (!etat.mute) bag[mat].push({ g, m, c }); }; // mute : visuel remplacé par un modèle 3D, les collisions restent
@@ -436,10 +438,10 @@ const RC = new THREE.Raycaster(), RO = new THREE.Vector3(), RD = new THREE.Vecto
 export const roofs = [];
 export function roofY(x, z) { let y = -1; for (const r of roofs) { if (x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1) continue; const d = r.az ? Math.abs(x - r.m) / r.hw : Math.abs(z - r.m) / r.hw, h = r.y + r.rise * (1 - Math.min(1, d)); if (h > y) y = h; } return y; }
 export function surToit(r, x, z) { x = Math.min(r.x1 - .7, Math.max(r.x0 + .7, x)); z = Math.min(r.z1 - .7, Math.max(r.z0 + .7, z)); const d = Math.abs(r.az ? x - r.m : z - r.m) / r.hw; return { x, z, y: r.y + r.rise * (1 - Math.min(1, d)) }; }
-function rayRoof(ox, oy, oz, dx, dy, dz, max) { // marche le long du rayon dans les seuls toits qu'il traverse
+function rayRoof(ox, oy, oz, dx, dy, dz, max) { // marche le long du rayon dans les seuls toits qu'il traverse ; sur les bâtiments à intérieur occupé (coque), le toit ne remplit que l'espace entre l'égout et le faîtage : on tire par les fenêtres, dans les deux sens
   let best = null; const ex = ox + dx * max, ez = oz + dz * max, lx = Math.min(ox, ex), hx = Math.max(ox, ex), lz = Math.min(oz, ez), hz = Math.max(oz, ez);
   for (const r of roofs) { if (r.x1 < lx || r.x0 > hx || r.z1 < lz || r.z0 > hz) continue; if (Math.min(oy, oy + dy * max) > r.y + r.rise) continue;
-    for (let t = 0; t < (best ? best.t : max); t += .35) { const x = ox + dx * t, z = oz + dz * t; if (x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1) continue; const d = r.az ? (x - r.m) / r.hw : (z - r.m) / r.hw; if (Math.abs(d) > 1) continue; const h = r.y + r.rise * (1 - Math.abs(d)); if (oy + dy * t <= h) { const sl = r.rise / r.hw, n = r.az ? [Math.sign(d) * sl, 1, 0] : [0, 1, Math.sign(d) * sl], L = Math.hypot(...n); best = { t: Math.max(0, t - .3), nx: n[0] / L, ny: n[1] / L, nz: n[2] / L, r }; break; } } }
+    for (let t = 0; t < (best ? best.t : max); t += .35) { const x = ox + dx * t, z = oz + dz * t; if (x < r.x0 || x > r.x1 || z < r.z0 || z > r.z1) continue; const d = r.az ? (x - r.m) / r.hw : (z - r.m) / r.hw; if (Math.abs(d) > 1) continue; const h = r.y + r.rise * (1 - Math.abs(d)); if (oy + dy * t <= h && (!r.coque || oy + dy * t >= r.y - .1)) { const sl = r.rise / r.hw, n = r.az ? [Math.sign(d) * sl, 1, 0] : [0, 1, Math.sign(d) * sl], L = Math.hypot(...n); best = { t: Math.max(0, t - .3), nx: n[0] / L, ny: n[1] / L, nz: n[2] / L, r }; break; } } }
   return best; }
 export function ray(ox, oy, oz, dx, dy, dz, max) { // premier impact du décor
   let best = max, nx = 0, ny = 1, nz = 0, hit = false;
