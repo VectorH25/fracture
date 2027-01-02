@@ -18,7 +18,7 @@ def norm(dirk, spec):
 def reecrit(src, cle, dyn):
     d = posixpath.dirname(cle)
     if dyn:
-        src = re.sub(r'\bimport\s*\(', f'__imp("{d}/",', src)
+        src = re.sub(r'\bimport\s*\(', f'__imp("{d + "/" if d else ""}",', src)   # modules à la racine : pas de « / » en tête
     def stat(m):
         kw, q, s = m.group(1), m.group(2), m.group(3)
         if s == 'three':
@@ -45,6 +45,12 @@ for racine, _, fs in os.walk(site):
             modules[k] = reecrit(b.decode('utf-8'), k, True)
         else:
             fichiers[k] = b
+# jeu écrit directement dans index.html (module en ligne, sans js/main.js) : extrait en module virtuel
+html = open(os.path.join(site, 'index.html'), encoding='utf-8').read()
+ENTREE = 'js/main.js'
+m_in = re.search(r'<script type="module">(?!\s*import\(\'\./js/main\.js\')(.*?)</script>', html, flags=re.S)
+if m_in and 'js/main.js' not in modules:
+    ENTREE = 'index_inline.js'; modules[ENTREE] = reecrit(m_in.group(1), ENTREE, True); html = html[:m_in.start()] + html[m_in.end():]
 # modules d'exemples de Three.js réellement utilisés (et leurs dépendances relatives)
 vus = set()
 while besoin:
@@ -60,7 +66,6 @@ while besoin:
             print('manquant', k)
 modules['three.module.min.js'] = open(os.path.join(vendor, 'build', 'three.module.min.js'), encoding='utf-8').read()
 
-html = open(os.path.join(site, 'index.html'), encoding='utf-8').read()
 # fonds CSS en url(...) -> données embarquées
 def css(m):
     k = m.group(1).strip('\'"')
@@ -96,19 +101,20 @@ CHARGEUR = r"""<script>
   window.__imp = (dir, s) => { s = String(s); if (s === 'three' || s.startsWith('@v/')) return import(s); if (s.startsWith('three/addons/')) return import('@v/jsm/' + s.slice(13)); const k = new URL(s, 'http://v/' + dir).pathname.slice(1); return import(imports['@v/' + k] || url(k) || s); };
   // fetch, images, vidéos, sons : chemins relatifs redirigés vers les fichiers embarqués
   const f0 = window.fetch.bind(window); window.fetch = (u, o) => { if (u instanceof Request) { const r = res(u.url); return f0(r !== u.url ? new Request(r, u) : u, o); } return f0(typeof u === 'string' || u instanceof URL ? res(u) : u, o); };
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.querySelectorAll) for (const im of [n, ...n.querySelectorAll('img')]) if (im.tagName === 'IMG') { const a = im.getAttribute('src'); if (a && !/^(blob|data):/.test(a)) { const r = res(a); if (r && r !== a) im.setAttribute('src', r); } } }).observe(document.documentElement, { childList: true, subtree: true });   // images posées par innerHTML
   for (const P of [HTMLImageElement, HTMLMediaElement, HTMLSourceElement]) { const d = Object.getOwnPropertyDescriptor(P.prototype, 'src'); if (d) Object.defineProperty(P.prototype, 'src', { ...d, set(v) { d.set.call(this, res(v)); } }); }
   const sa = Element.prototype.setAttribute; Element.prototype.setAttribute = function (n, v) { return sa.call(this, n, (n === 'src' || n === 'poster') ? res(v) : v); };
   const A0 = window.Audio; window.Audio = function (s) { return s === undefined ? new A0() : new A0(res(s)); }; window.Audio.prototype = A0.prototype;
   const fix = n => { if (n.nodeType !== 1) return; for (const e of [n, ...n.querySelectorAll('[src],[poster]')]) for (const a of ['src', 'poster']) { const v = e.getAttribute?.(a); if (v) { const r = res(v); if (r !== v) { sa.call(e, a, r); if (e.load && a === 'src') try { e.load(); } catch (er) {} } } } };
   fix(document.documentElement); new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(fix); }).observe(document.documentElement, { childList: true, subtree: true });
   // démarrage, comme la page d'origine
-  import('@v/js/mobile.js').catch(e => console.error(e));
-  if (!window.claude) window.LINKROOM = g => import('@v/js/linkroom.js').then(m => m.linkRoom(g));
-  import('@v/js/main.js').catch(e => { const t = document.getElementById('lt'); if (t) t.textContent = "Le jeu n'a pas pu démarrer : " + e.message; console.error(e); });
+  if (MODS.includes('js/mobile.js')) import('@v/js/mobile.js').catch(e => console.error(e));
+  if (!window.claude && MODS.includes('js/linkroom.js')) window.LINKROOM = g => import('@v/js/linkroom.js').then(m => m.linkRoom(g));
+  import('@v/__ENTREE__').catch(e => { const t = document.getElementById('lt'); if (t) t.textContent = "Le jeu n'a pas pu démarrer : " + e.message; console.error(e); });
 })();
 </script>
 """
-bloc = '<script type="application/json" id="vfs">' + json.dumps(V, separators=(',', ':')) + '</script>\n' + CHARGEUR.replace('__MODS__', json.dumps(MODS))
+bloc = '<script type="application/json" id="vfs">' + json.dumps(V, separators=(',', ':')) + '</script>\n' + CHARGEUR.replace('__MODS__', json.dumps(MODS)).replace('__ENTREE__', ENTREE)
 i = html.rindex('</body>')
 html = html[:i] + bloc + html[i:]
 open(out, 'w', encoding='utf-8').write(html)
